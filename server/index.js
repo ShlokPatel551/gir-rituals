@@ -26,6 +26,7 @@ import adminRoutes        from './routes/admin.js';
 import paymentRoutes      from './routes/payments.js';
 import webhookRoutes      from './routes/webhooks.js';
 import { startImapPoller } from './lib/comms-imap.js';
+import { scheduleMonthlyBilling } from './lib/autoBilling.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT      = process.env.PORT || 3001;
@@ -185,6 +186,6 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   logger.info(`GIR RITUALS API → http://localhost:${PORT}`);
-  // Start polling Gmail inbox for inbound email replies
   startImapPoller(logger, 30_000);
+  scheduleMonthlyBilling(logger);
 });

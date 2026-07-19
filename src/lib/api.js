@@ -135,7 +135,8 @@ export const api = {
   adminOrders: (page, limit) => request(`/admin/orders?page=${page||1}&limit=${limit||50}`),
 
   // Admin — billing
-  adminBilling: (page, limit) => request(`/admin/billing?page=${page||1}&limit=${limit||50}`),
+  adminBilling:        (page, limit) => request(`/admin/billing?page=${page||1}&limit=${limit||50}`),
+  adminGenerateBills:  (period)      => request('/admin/billing/generate', { method: 'POST', body: { period } }),
 
   // Admin — finance
   adminFinance: () => request('/admin/finance'),

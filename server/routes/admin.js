@@ -151,10 +151,11 @@ router.get('/billing', requireAdmin, (req, res) => {
   const rows  = db.prepare(
     'SELECT b.*,u.first_name,u.last_name,u.email,u.client_id FROM bills b JOIN users u ON b.user_id=u.id ORDER BY b.due_date DESC LIMIT ? OFFSET ?'
   ).all(limit, offset);
-  const total   = db.prepare('SELECT COUNT(*) as c FROM bills').get().c;
-  const unpaid  = db.prepare("SELECT COUNT(*) as c FROM bills WHERE status='unpaid'").get().c;
-  const revenue = db.prepare("SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='paid'").get().r;
-  res.json({ rows, total, unpaid, revenue });
+  const total       = db.prepare('SELECT COUNT(*) as c FROM bills').get().c;
+  const unpaid      = db.prepare("SELECT COUNT(*) as c FROM bills WHERE status='unpaid'").get().c;
+  const revenue     = db.prepare("SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='paid'").get().r;
+  const outstanding = db.prepare("SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='unpaid'").get().r;
+  res.json({ rows, total, unpaid, revenue, outstanding });
 });
 
 // ── Finance ───────────────────────────────────────────────────────
@@ -193,6 +194,16 @@ router.get('/refunds', requireAdmin, (req, res) => {
   ).all(limit, offset);
   const total = db.prepare("SELECT COUNT(*) as c FROM orders WHERE status='cancelled'").get().c;
   res.json({ rows, total });
+});
+
+// ── Auto-billing: generate bills for a period ─────────────────────
+router.post('/billing/generate', requireAdmin, requireAdminRole('owner', 'manager'), (req, res) => {
+  const { period } = req.body;
+  if (!period || !/^\d{4}-\d{2}$/.test(period))
+    return res.status(400).json({ error: 'period must be YYYY-MM (e.g. 2026-07)' });
+
+  const result = generateBillsForPeriod(period);
+  res.json(result);
 });
 
 // ── OTP logs (owner-only debug) ───────────────────────────────────
@@ -784,6 +795,7 @@ router.patch('/subscriptions/:id', requireAdmin, (req, res) => {
 
 // ── Comms helpers ────────────────────────────────────────────────
 import { sendCommsMessage, sendBroadcast, CHANNELS_STATUS } from '../lib/comms-send.js';
+import { generateBillsForPeriod } from '../lib/autoBilling.js';
 
 // ── Comms: channel status ─────────────────────────────────────────
 router.get('/comms/status', requireAdmin, (req, res) => {
