@@ -9,8 +9,8 @@ const HERO_IMAGE = "https://lh3.googleusercontent.com/aida-public/AB6AXuDwoLG26V
 
 function AdminLogin() {
   const navigate  = useNavigate();
-  const [email,    setEmail]    = useState("owner@girrituals.com");
-  const [password, setPassword] = useState("password123");
+  const [email,    setEmail]    = useState("");
+  const [password, setPassword] = useState("");
   const [error,    setError]    = useState("");
   const [loading,  setLoading]  = useState(false);
 

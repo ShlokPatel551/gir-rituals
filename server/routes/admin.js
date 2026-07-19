@@ -195,9 +195,9 @@ router.get('/refunds', requireAdmin, (req, res) => {
   res.json({ rows, total });
 });
 
-// ── OTP logs (internal debug) ─────────────────────────────────────
-router.get('/otp-logs', requireAdmin, (req, res) => {
-  const rows = db.prepare('SELECT * FROM otps ORDER BY created_at DESC LIMIT 100').all();
+// ── OTP logs (owner-only debug) ───────────────────────────────────
+router.get('/otp-logs', requireAdmin, requireAdminRole('owner'), (req, res) => {
+  const rows = db.prepare('SELECT id, identifier, purpose, attempts, used, expires_at, created_at FROM otps ORDER BY created_at DESC LIMIT 100').all();
   res.json(rows);
 });
 

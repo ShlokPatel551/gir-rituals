@@ -1,5 +1,6 @@
 import db from './db.js';
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
 
 const existing = db.prepare('SELECT COUNT(*) as c FROM users').get();
 if (existing.c > 0) { console.log('Already seeded.'); process.exit(0); }
@@ -31,8 +32,14 @@ db.prepare('INSERT OR IGNORE INTO users (client_id,first_name,last_name,email,ph
   .run('GR7K2M9X','Demo','Customer','demo@girrituals.com','9876543210',demoHash,210);
 const demo = db.prepare('SELECT id FROM users WHERE email=?').get('demo@girrituals.com');
 
-// Admin
-const adminHash = bcrypt.hashSync('password123', 10);
+// Admin — password is read from ADMIN_INITIAL_PASSWORD env var.
+// If not set, a random one is generated and printed once to stdout. Save it immediately.
+let adminPassword = process.env.ADMIN_INITIAL_PASSWORD;
+if (!adminPassword) {
+  adminPassword = randomBytes(12).toString('base64url');
+  console.log(`\n⚠️  No ADMIN_INITIAL_PASSWORD set. Generated admin password: ${adminPassword}\n   Save this — it will not be shown again.\n`);
+}
+const adminHash = bcrypt.hashSync(adminPassword, 10);
 db.prepare('INSERT OR IGNORE INTO users (client_id,first_name,last_name,email,phone,password_hash,is_admin) VALUES (?,?,?,?,?,?,?)')
   .run('GRADMIN01','Admin','Owner','owner@girrituals.com','9876543210',adminHash,1);
 

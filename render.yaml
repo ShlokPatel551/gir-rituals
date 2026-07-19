@@ -39,6 +39,26 @@ services:
         sync: false
       - key: SENTRY_DSN
         sync: false
+      - key: MSG91_AUTH_KEY
+        sync: false   # msg91.com → WhatsApp API key (preferred for India)
+      - key: MSG91_WHATSAPP_NUMBER
+        sync: false   # e.g. +91XXXXXXXXXX
+      - key: IMAP_HOST
+        value: imap.gmail.com
+      - key: IMAP_PORT
+        value: 993
+      - key: PUBLIC_URL
+        sync: false   # your production domain e.g. https://girrituals.com
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false   # set before first deploy; delete after first login
+      - key: VITE_GOOGLE_CLIENT_ID
+        sync: false   # console.cloud.google.com → OAuth 2.0 credentials
+      - key: VITE_APPLE_CLIENT_ID
+        sync: false   # developer.apple.com → Services IDs
+      - key: VITE_APPLE_REDIRECT_URI
+        sync: false   # e.g. https://girrituals.com
+      - key: VITE_RAZORPAY_KEY_ID
+        sync: false   # same as RAZORPAY_KEY_ID (safe to expose to frontend)
     disk:
       name: sqlite-data
       mountPath: /data
