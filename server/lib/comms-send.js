@@ -1,87 +1,93 @@
 import nodemailer from 'nodemailer';
 import twilio    from 'twilio';
+import { getCred } from './credentials.js';
 
-// ── MSG91 WhatsApp ────────────────────────────────────────────────
-const MSG91_ENABLED = !!(process.env.MSG91_AUTH_KEY && process.env.MSG91_WHATSAPP_NUMBER);
+// ── Lazy enable checks ─────────────────────────────────────────────
+const isMsg91Enabled   = () => !!(getCred('MSG91_AUTH_KEY') && getCred('MSG91_WHATSAPP_NUMBER'));
+const isTwilioWaEnabled = () => !!(getCred('TWILIO_SID') && getCred('TWILIO_TOKEN') && getCred('TWILIO_WHATSAPP_FROM'));
+const isSmsEnabled      = () => !!(getCred('TWILIO_SID') && getCred('TWILIO_TOKEN') && getCred('TWILIO_PHONE'));
+const isEmailEnabled    = () => !!(process.env.SMTP_USER && process.env.SMTP_PASS);
 
+// ── Twilio singleton — recreated if credentials change ─────────────
+let _twilio    = null;
+let _twilioSid = null;
+
+function getTwilio() {
+  const sid   = getCred('TWILIO_SID');
+  const token = getCred('TWILIO_TOKEN');
+  if (!_twilio || _twilioSid !== sid) {
+    _twilio    = twilio(sid, token);
+    _twilioSid = sid;
+  }
+  return _twilio;
+}
+
+// ── Nodemailer singleton ───────────────────────────────────────────
+let _mailer     = null;
+let _mailerUser = null;
+
+function getMailer() {
+  const user = process.env.SMTP_USER;
+  if (!_mailer || _mailerUser !== user) {
+    _mailer = nodemailer.createTransport({
+      host:   process.env.SMTP_HOST   || 'smtp.gmail.com',
+      port:   parseInt(process.env.SMTP_PORT || '587'),
+      secure: process.env.SMTP_SECURE === 'true',
+      auth:   { user, pass: process.env.SMTP_PASS },
+    });
+    _mailerUser = user;
+  }
+  return _mailer;
+}
+
+// ── MSG91 WhatsApp ─────────────────────────────────────────────────
 async function sendWhatsAppMsg91(to, body) {
   const phone = to.replace(/\D/g, '');
   const r = await fetch('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', authkey: process.env.MSG91_AUTH_KEY },
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json', authkey: getCred('MSG91_AUTH_KEY') },
     body: JSON.stringify({
-      integrated_number: process.env.MSG91_WHATSAPP_NUMBER,
+      integrated_number: getCred('MSG91_WHATSAPP_NUMBER'),
       content_type: 'text',
       payload: {
         messaging_product: 'whatsapp',
-        recipient_type: 'individual',
-        to: phone,
-        type: 'text',
-        text: { body },
+        recipient_type:    'individual',
+        to:                phone,
+        type:              'text',
+        text:              { body },
       },
     }),
   });
   if (!r.ok) throw new Error(`MSG91 WhatsApp error ${r.status}: ${await r.text()}`);
 }
 
-// ── Twilio WhatsApp (fallback) ────────────────────────────────────
-const TWILIO_WA_ENABLED = !!(
-  process.env.TWILIO_SID && process.env.TWILIO_TOKEN && process.env.TWILIO_WHATSAPP_FROM
-);
-
-let _twilio = null;
-function getTwilio() {
-  if (!_twilio) _twilio = twilio(process.env.TWILIO_SID, process.env.TWILIO_TOKEN);
-  return _twilio;
-}
-
+// ── Twilio WhatsApp ────────────────────────────────────────────────
 async function sendWhatsAppTwilio(to, body) {
   await getTwilio().messages.create({
     body,
-    from: `whatsapp:${process.env.TWILIO_WHATSAPP_FROM}`,
+    from: `whatsapp:${getCred('TWILIO_WHATSAPP_FROM')}`,
     to:   `whatsapp:${to}`,
   });
 }
 
-// ── Nodemailer Email ──────────────────────────────────────────────
-const EMAIL_ENABLED = !!(process.env.SMTP_USER && process.env.SMTP_PASS);
-
-let _mailer = null;
-function getMailer() {
-  if (!_mailer) {
-    _mailer = nodemailer.createTransport({
-      host:   process.env.SMTP_HOST   || 'smtp.gmail.com',
-      port:   parseInt(process.env.SMTP_PORT || '587'),
-      secure: process.env.SMTP_SECURE === 'true',
-      auth:   { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-    });
-  }
-  return _mailer;
-}
-
-// ── Twilio SMS ────────────────────────────────────────────────────
-const SMS_ENABLED = !!(
-  process.env.TWILIO_SID && process.env.TWILIO_TOKEN && process.env.TWILIO_PHONE
-);
-
-// ── Unified send ──────────────────────────────────────────────────
+// ── Unified send ───────────────────────────────────────────────────
 export async function sendCommsMessage({ channel, to, body, subject }) {
   switch (channel) {
 
     case 'whatsapp':
-      if (MSG91_ENABLED)     return sendWhatsAppMsg91(to, body);
-      if (TWILIO_WA_ENABLED) return sendWhatsAppTwilio(to, body);
-      throw new Error('No WhatsApp provider configured (set MSG91_AUTH_KEY or TWILIO_SID)');
+      if (isMsg91Enabled())    return sendWhatsAppMsg91(to, body);
+      if (isTwilioWaEnabled()) return sendWhatsAppTwilio(to, body);
+      throw new Error('No WhatsApp provider configured. Set MSG91_AUTH_KEY or TWILIO credentials in Settings or .env');
 
     case 'sms':
-      if (!SMS_ENABLED) throw new Error('No SMS provider configured (set TWILIO_SID/TOKEN/PHONE)');
+      if (!isSmsEnabled()) throw new Error('No SMS provider configured. Set TWILIO_SID/TOKEN/PHONE in Settings or .env');
       await getTwilio().messages.create({
-        body, from: process.env.TWILIO_PHONE, to,
+        body, from: getCred('TWILIO_PHONE'), to,
       });
       return;
 
     case 'email':
-      if (!EMAIL_ENABLED) throw new Error('No email provider configured (set SMTP_USER/PASS)');
+      if (!isEmailEnabled()) throw new Error('No email provider configured (set SMTP_USER/PASS in .env)');
       await getMailer().sendMail({
         from:    `"Gir Rituals" <${process.env.SMTP_USER}>`,
         to,
@@ -116,7 +122,7 @@ export async function sendBroadcast({ channel, body, recipients }) {
 }
 
 export const CHANNELS_STATUS = {
-  whatsapp: MSG91_ENABLED ? 'msg91' : TWILIO_WA_ENABLED ? 'twilio' : 'disabled',
-  sms:      SMS_ENABLED   ? 'twilio' : 'disabled',
-  email:    EMAIL_ENABLED ? 'smtp'   : 'disabled',
+  get whatsapp() { return isMsg91Enabled() ? 'msg91' : isTwilioWaEnabled() ? 'twilio' : 'disabled'; },
+  get sms()      { return isSmsEnabled()   ? 'twilio' : 'disabled'; },
+  get email()    { return isEmailEnabled() ? 'smtp'   : 'disabled'; },
 };

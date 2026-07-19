@@ -394,8 +394,9 @@ router.put('/deliveries/status', requireAdmin, (req, res) => {
 
 // ── App Settings (owner only) ─────────────────────────────────────
 const SETTING_KEYS = new Set([
-  'twilio_account_sid', 'twilio_auth_token', 'twilio_whatsapp_from',
-  'twilio_sms_from', 'gst_cgst', 'gst_sgst', 'gst_igst', 'holidays',
+  'twilio_account_sid', 'twilio_auth_token', 'twilio_whatsapp_from', 'twilio_sms_from',
+  'msg91_auth_key', 'msg91_whatsapp_number',
+  'gst_cgst', 'gst_sgst', 'gst_igst', 'holidays',
 ]);
 
 router.get('/settings', requireAdminRole('owner'), (req, res) => {
@@ -416,6 +417,7 @@ router.put('/settings', requireAdminRole('owner'), (req, res) => {
     if (v === '••••••••') continue; // masked placeholder — skip
     upsert.run(k, String(v));
   }
+  invalidateCredCache(); // so otp.js / comms-send.js pick up new values immediately
   res.json({ success: true });
 });
 
@@ -796,6 +798,7 @@ router.patch('/subscriptions/:id', requireAdmin, (req, res) => {
 // ── Comms helpers ────────────────────────────────────────────────
 import { sendCommsMessage, sendBroadcast, CHANNELS_STATUS } from '../lib/comms-send.js';
 import { generateBillsForPeriod } from '../lib/autoBilling.js';
+import { invalidateCredCache } from '../lib/credentials.js';
 
 // ── Comms: channel status ─────────────────────────────────────────
 router.get('/comms/status', requireAdmin, (req, res) => {

@@ -1,36 +1,51 @@
 import nodemailer from 'nodemailer';
 import twilio from 'twilio';
+import { getCred } from './credentials.js';
 
-const EMAIL_ENABLED = !!(process.env.SMTP_USER && process.env.SMTP_PASS);
-const SMS_ENABLED   = !!(process.env.TWILIO_SID && process.env.TWILIO_TOKEN && process.env.TWILIO_PHONE);
-const WA_ENABLED    = !!(process.env.TWILIO_SID && process.env.TWILIO_TOKEN && process.env.TWILIO_WHATSAPP_FROM);
+// ── Lazy enable checks (evaluated at send time, not module load) ────
+const isEmailEnabled = () => !!(getCred('SMTP_USER') && process.env.SMTP_PASS);
+const isSmsEnabled   = () => !!(getCred('TWILIO_SID') && getCred('TWILIO_TOKEN') && getCred('TWILIO_PHONE'));
+const isWaEnabled    = () => !!(getCred('TWILIO_SID') && getCred('TWILIO_TOKEN') && getCred('TWILIO_WHATSAPP_FROM'));
 
-let _transporter = null;
+// ── Singletons — recreated if credentials change ───────────────────
+let _mailer    = null;
+let _mailerUser = null;
+
 function getMailer() {
-  if (!_transporter) {
-    _transporter = nodemailer.createTransport({
+  const user = process.env.SMTP_USER;
+  if (!_mailer || _mailerUser !== user) {
+    _mailer     = nodemailer.createTransport({
       host:   process.env.SMTP_HOST || 'smtp.gmail.com',
       port:   parseInt(process.env.SMTP_PORT || '587'),
       secure: process.env.SMTP_SECURE === 'true',
-      auth:   { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      auth:   { user, pass: process.env.SMTP_PASS },
     });
+    _mailerUser = user;
   }
-  return _transporter;
+  return _mailer;
 }
 
 let _twilioClient = null;
+let _twilioSid    = null;
+
 function getTwilio() {
-  if (!_twilioClient) _twilioClient = twilio(process.env.TWILIO_SID, process.env.TWILIO_TOKEN);
+  const sid   = getCred('TWILIO_SID');
+  const token = getCred('TWILIO_TOKEN');
+  if (!_twilioClient || _twilioSid !== sid) {
+    _twilioClient = twilio(sid, token);
+    _twilioSid    = sid;
+  }
   return _twilioClient;
 }
 
+// ── Channel senders ────────────────────────────────────────────────
 async function sendEmail(to, code) {
   await getMailer().sendMail({
-    from: `"Gir Rituals" <${process.env.SMTP_USER}>`,
+    from:    `"Gir Rituals" <${process.env.SMTP_USER}>`,
     to,
     subject: `Your Gir Rituals OTP: ${code}`,
-    text: `Your one-time password is ${code}. It expires in 5 minutes. Do not share it with anyone.`,
-    html: `
+    text:    `Your one-time password is ${code}. It expires in 5 minutes. Do not share it with anyone.`,
+    html:    `
       <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
         <h2 style="color:#4a7c59">Gir Rituals</h2>
         <p>Your one-time password is:</p>
@@ -43,7 +58,7 @@ async function sendEmail(to, code) {
 async function sendSms(to, code) {
   await getTwilio().messages.create({
     body: `Your Gir Rituals OTP is ${code}. Valid for 5 minutes. Do not share.`,
-    from: process.env.TWILIO_PHONE,
+    from: getCred('TWILIO_PHONE'),
     to,
   });
 }
@@ -51,22 +66,21 @@ async function sendSms(to, code) {
 async function sendWhatsApp(to, code) {
   await getTwilio().messages.create({
     body: `Your Gir Rituals OTP is *${code}*. Valid for 5 minutes. Do not share.`,
-    from: `whatsapp:${process.env.TWILIO_WHATSAPP_FROM}`,
+    from: `whatsapp:${getCred('TWILIO_WHATSAPP_FROM')}`,
     to:   `whatsapp:${to}`,
   });
 }
 
 /**
  * Send OTP to all configured channels. Fails gracefully per channel.
- * Returns { email, sms, whatsapp } booleans indicating what was attempted.
+ * Returns { email, sms, whatsapp } booleans indicating delivery success.
  */
 export async function deliverOtp({ email, phone, code, log }) {
   const results = { email: false, sms: false, whatsapp: false };
   const errors  = [];
+  const sends   = [];
 
-  const sends = [];
-
-  if (EMAIL_ENABLED && email) {
+  if (isEmailEnabled() && email) {
     sends.push(
       sendEmail(email, code)
         .then(() => { results.email = true; })
@@ -74,7 +88,7 @@ export async function deliverOtp({ email, phone, code, log }) {
     );
   }
 
-  if (SMS_ENABLED && phone) {
+  if (isSmsEnabled() && phone) {
     sends.push(
       sendSms(phone, code)
         .then(() => { results.sms = true; })
@@ -82,7 +96,7 @@ export async function deliverOtp({ email, phone, code, log }) {
     );
   }
 
-  if (WA_ENABLED && phone) {
+  if (isWaEnabled() && phone) {
     sends.push(
       sendWhatsApp(phone, code)
         .then(() => { results.whatsapp = true; })
@@ -97,11 +111,11 @@ export async function deliverOtp({ email, phone, code, log }) {
   }
 
   const anySent = results.email || results.sms || results.whatsapp;
-  if (!anySent && (EMAIL_ENABLED || SMS_ENABLED || WA_ENABLED)) {
+  if (!anySent && (isEmailEnabled() || isSmsEnabled() || isWaEnabled())) {
     throw new Error(`OTP delivery failed: ${errors.join('; ')}`);
   }
 
   return results;
 }
 
-export { EMAIL_ENABLED, SMS_ENABLED, WA_ENABLED };
+export { isEmailEnabled as EMAIL_ENABLED, isSmsEnabled as SMS_ENABLED, isWaEnabled as WA_ENABLED };
