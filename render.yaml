@@ -2,8 +2,8 @@ services:
   - type: web
     name: gir-rituals
     runtime: node
-    plan: free
-    buildCommand: npm install && npm run build
+    plan: starter   # paid; the free plan cannot attach the disk that stores the database
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: node server/index.js
     healthCheckPath: /api/health
     envVars:
@@ -37,8 +37,34 @@ services:
         sync: false
       - key: RAZORPAY_KEY_SECRET
         sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false   # same secret as the webhook in the Razorpay dashboard
       - key: SENTRY_DSN
         sync: false
+      - key: MSG91_AUTH_KEY
+        sync: false   # msg91.com → WhatsApp API key (preferred for India)
+      - key: MSG91_WHATSAPP_NUMBER
+        sync: false   # e.g. +91XXXXXXXXXX
+      - key: IMAP_HOST
+        value: imap.gmail.com
+      - key: IMAP_PORT
+        value: 993
+      - key: PUBLIC_URL
+        sync: false   # your production domain e.g. https://girrituals.com
+      - key: TRUST_PROXY_HOPS
+        value: 1      # raise it if /api/health does not show your own IP address
+      - key: ADMIN_EMAIL
+        sync: false   # owner login; defaults to owner@girrituals.com
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false   # set before first deploy; delete after first login
+      - key: VITE_GOOGLE_CLIENT_ID
+        sync: false   # console.cloud.google.com → OAuth 2.0 credentials
+      - key: VITE_APPLE_CLIENT_ID
+        sync: false   # developer.apple.com → Services IDs
+      - key: VITE_APPLE_REDIRECT_URI
+        sync: false   # e.g. https://girrituals.com
+      - key: VITE_RAZORPAY_KEY_ID
+        sync: false   # same as RAZORPAY_KEY_ID (safe to expose to frontend)
     disk:
       name: sqlite-data
       mountPath: /data

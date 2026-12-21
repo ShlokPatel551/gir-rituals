@@ -89,7 +89,6 @@ function Schedule() {
   const dailyRate      = 85 * 2 + 650;
   const spent          = totalDelivered * dailyRate;
   const projected      = daysInMonth * dailyRate;
-  const totalWithGst   = Math.round(spent * 1.05);
 
   const entries    = buildScheduleForDay(selectedDay, viewMonth, viewYear, today);
   const selStatus  = getDayStatus(selectedDay, viewMonth, viewYear, today);
@@ -108,10 +107,10 @@ function Schedule() {
           </p>
         </div>
         <div className="sc-header-actions">
-          <button type="button" className="sc-btn-outline" onClick={() => showToast("Pause applied for today.", "info")}>
+          <Link to="/home" className="sc-btn-outline">
             Pause Delivery
-          </button>
-          <Link to={`/payment?amount=${totalWithGst}`} className="sc-btn-primary">
+          </Link>
+          <Link to="/bills" className="sc-btn-primary">
             Pay Now
           </Link>
         </div>
@@ -358,11 +357,11 @@ function DayDetail() {
 
       {entries.length > 0 && (
         <Link
-          to={`/payment?amount=${entries.reduce((s, e) => s + e.qty * e.rate, 0)}&from=schedule`}
+          to="/bills"
           className="sc-btn-primary"
           style={{ marginTop: "1.5rem", display: "inline-flex" }}
         >
-          Pay for this day
+          View bills
         </Link>
       )}
     </div>

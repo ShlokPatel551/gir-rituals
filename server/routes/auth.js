@@ -56,6 +56,7 @@ function revokeAllUserTokens(userId) {
   db.prepare('UPDATE refresh_tokens SET revoked=1 WHERE user_id=? AND revoked=0').run(userId);
 }
 
+// Customer sessions never carry admin rights, even for staff accounts. Admins sign in via /api/admin/login.
 function buildUserPayload(user, addresses = []) {
   const billing  = addresses.find(a => a.type === 'billing')  || {};
   const delivery = addresses.find(a => a.type === 'delivery') || {};
@@ -67,8 +68,8 @@ function buildUserPayload(user, addresses = []) {
     email: user.email,
     phone: user.phone || '',
     walletBalance: user.wallet_balance,
-    isAdmin: !!user.is_admin,
-    role: user.role || (user.is_admin ? 'admin' : 'customer'),
+    isAdmin: false,
+    role: 'customer',
     billingAddress:  { street: billing.street  || '', city: billing.city  || '', state: billing.state  || '', pinCode: billing.pin_code  || '' },
     deliveryAddress: { street: delivery.street || '', city: delivery.city || '', state: delivery.state || '', pinCode: delivery.pin_code || '' },
   };
@@ -147,10 +148,15 @@ router.post('/refresh', (req, res) => {
 
   const user = db.prepare('SELECT * FROM users WHERE id=?').get(stored.user_id);
   if (!user) return res.status(401).json({ error: 'User not found' });
+  if (stored.is_admin && !user.is_admin) {
+    db.prepare('UPDATE refresh_tokens SET revoked=1 WHERE id=?').run(stored.id);
+    return res.status(401).json({ error: 'Admin access has been removed' });
+  }
 
   // Token rotation: revoke old, issue new with same TTL
   db.prepare('UPDATE refresh_tokens SET revoked=1 WHERE id=?').run(stored.id);
-  const originalTtl = new Date(stored.expires_at) - new Date(stored.created_at);
+  // SQLite stores created_at in UTC without a timezone marker
+  const originalTtl = new Date(stored.expires_at) - new Date(stored.created_at.replace(' ', 'T') + 'Z');
   const newRaw  = randomBytes(32).toString('hex');
   const newHash = createHash('sha256').update(newRaw).digest('hex');
   const exp     = new Date(Date.now() + originalTtl).toISOString();
@@ -163,7 +169,7 @@ router.post('/refresh', (req, res) => {
 
   let payload;
   if (stored.is_admin) {
-    payload = { id: user.id, email: user.email, name: `${user.first_name} ${user.last_name}`, isAdmin: true, role: 'admin' };
+    payload = { id: user.id, email: user.email, name: `${user.first_name} ${user.last_name}`, isAdmin: true, role: 'admin', adminRole: user.admin_role };
   } else {
     const addresses = db.prepare('SELECT * FROM addresses WHERE user_id = ?').all(user.id);
     payload = buildUserPayload(user, addresses);
@@ -227,10 +233,17 @@ router.post('/otp/verify', (req, res) => {
 // POST /api/auth/google  — verifies access token with Google, never trusts client-supplied email
 router.post('/google', async (req, res) => {
   const { accessToken } = req.body;
-  if (!accessToken) return res.status(400).json({ error: 'Access token required' });
+  if (typeof accessToken !== 'string' || !accessToken) return res.status(400).json({ error: 'Access token required' });
+  const googleClientId = process.env.VITE_GOOGLE_CLIENT_ID;
+  if (!googleClientId) return res.status(503).json({ error: 'Google sign-in is not configured' });
 
   let info;
   try {
+    // The token must have been issued to this app, not to some other site using Google sign-in
+    const t = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`);
+    if (!t.ok || (await t.json()).aud !== googleClientId)
+      return res.status(401).json({ error: 'Invalid Google access token' });
+
     const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
@@ -265,8 +278,10 @@ router.post('/google', async (req, res) => {
 
 // POST /api/auth/apple
 router.post('/apple', async (req, res) => {
-  const { identityToken, firstName, lastName, email: appleEmail } = req.body;
-  if (!identityToken) return res.status(400).json({ error: 'Identity token required' });
+  const { identityToken, firstName, lastName } = req.body;
+  if (typeof identityToken !== 'string' || !identityToken) return res.status(400).json({ error: 'Identity token required' });
+  const appleClientId = process.env.VITE_APPLE_CLIENT_ID;
+  if (!appleClientId) return res.status(503).json({ error: 'Apple sign-in is not configured' });
 
   try {
     const keysRes = await fetch('https://appleid.apple.com/auth/keys');
@@ -278,9 +293,12 @@ router.post('/apple', async (req, res) => {
 
     const publicKey = createPublicKey({ key: jwk, format: 'jwk' });
     const pem       = publicKey.export({ type: 'spki', format: 'pem' });
-    const decoded   = jwt.verify(identityToken, pem, { algorithms: ['RS256'] });
-    const email     = (decoded.email || appleEmail)?.toLowerCase().trim();
-    if (!email) return res.status(400).json({ error: 'Email not provided by Apple' });
+    const decoded   = jwt.verify(identityToken, pem, {
+      algorithms: ['RS256'], audience: appleClientId, issuer: 'https://appleid.apple.com',
+    });
+    // Only trust the email inside the signed token, never one sent by the browser
+    const email = decoded.email?.toLowerCase().trim();
+    if (!email || String(decoded.email_verified) !== 'true') return res.status(400).json({ error: 'Email not provided by Apple' });
 
     let user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
     if (!user) {

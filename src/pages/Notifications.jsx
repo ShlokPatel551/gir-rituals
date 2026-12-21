@@ -2,7 +2,6 @@ import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
-import { PROMO_NOTIFICATIONS } from "../lib/promoData";
 import "./Notifications.css";
 
 /* ── Type config ─────────────────────────────────────────────── */
@@ -18,42 +17,6 @@ const TABS = [
   { key: "delivery", label: "Delivery"     },
   { key: "payment",  label: "Payments"     },
   { key: "offer",    label: "Offers"       },
-];
-
-/* ── Mock data ───────────────────────────────────────────────── */
-const MOCK_NOTIFS = [
-  // Active offer/banner notifications injected from admin promo data
-  ...PROMO_NOTIFICATIONS,
-  {
-    id: "mn1", type: "delivery", group: "today", read: false,
-    title: "Fresh A2 Milk Out for Delivery",
-    message: "Your daily subscription of 2L Gir Cow A2 Milk is with our delivery partner and will reach you by 7:30 AM.",
-    time: "06:45 AM",
-    actions: [
-      { label: "Track Delivery",     to: "/orders"                            },
-      { label: "Pause for tomorrow", toast: "Delivery paused for tomorrow."   },
-    ],
-  },
-  {
-    id: "mn2", type: "payment", group: "today", read: true,
-    title: "Wallet Recharged Successfully",
-    message: "₹5,000 has been added to your wallet. You have received a bonus of ₹250 as part of the Loyalty Ritual.",
-    time: "Yesterday, 09:15 PM",
-  },
-  {
-    id: "mn3", type: "offer", group: "week", read: false,
-    title: "The Vedic Ghee Ritual: Early Access",
-    message: "Our limited batch of Hand-Churned Bilona Ghee is now available. As a ritual member, you get 20% off on your first purchase.",
-    time: "Oct 24, 11:30 AM",
-    image: "https://lh3.googleusercontent.com/aida-public/AB6AXuBVjs53Ox8EDYhBxvk2H69t7_Oy1bsrfVN9jHn0qp0Zp4UB_RiprNn9kqtaxbJf3Fmc6aGPbAyQ6Ri5tPgdTAKCk12m_rU7s8tJLrLa7_GTTR14qbiwrNX7FVInF_eMDdEX5n2AjkhSGGW0eZ8JOd8iM56IM4vy8koKMN8Bie3jRAeUkJB67FFMlbE1tO9bhngoA5RHWhMqBMs_tCcIbQ2Z9Dg5w798R6XhFet0NtNPHH9lDBlQy2M5nsANiHFPeZTiGaG9zXZNN-0q",
-    cta: { label: "Claim Offer", to: "/offers" },
-  },
-  {
-    id: "mn4", type: "info", group: "week", read: true,
-    title: "Scheduled Maintenance",
-    message: "Our app will be undergoing maintenance on Sunday, Oct 27th between 2 AM and 4 AM. Subscription modifications will be unavailable during this time.",
-    time: "Oct 23, 10:00 AM",
-  },
 ];
 
 /* ── Helpers ─────────────────────────────────────────────────── */
@@ -180,12 +143,9 @@ function Notifications() {
   const [activeTab, setActiveTab] = useState("all");
   const [localRead, setLocalRead] = useState(() => new Set());
 
-  const isReal = notifications.length > 0;
-
   const allItems = useMemo(() => {
-    const base = isReal ? notifications.map(toNormalized) : MOCK_NOTIFS;
-    return base.map(n => ({ ...n, read: n.read || localRead.has(n.id) }));
-  }, [notifications, isReal, localRead]);
+    return notifications.map(toNormalized).map(n => ({ ...n, read: n.read || localRead.has(n.id) }));
+  }, [notifications, localRead]);
 
   const filtered = activeTab === "all"
     ? allItems
@@ -198,7 +158,7 @@ function Notifications() {
   const unreadCount = allItems.filter(n => !n.read).length;
 
   const handleMarkAllRead = () => {
-    if (isReal) markAllNotificationsRead();
+    markAllNotificationsRead();
     setLocalRead(new Set(allItems.map(n => n.id)));
     showToast("All notifications marked as read.");
   };
@@ -209,7 +169,7 @@ function Notifications() {
       next.add(id);
       return next;
     });
-    if (isReal) markNotificationRead(id);
+    markNotificationRead(id);
   };
 
   return (

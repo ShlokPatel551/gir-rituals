@@ -74,15 +74,10 @@ ok  "$(curl -so /dev/null -w '%{http_code}' -X PUT \
 ok  "$(curl -so /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" $BASE/user/wallet)" \
     "GET /user/wallet"
 
-ok  "$(curl -so /dev/null -w '%{http_code}' -X POST \
-       -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-       -d '{"amount":10}' $BASE/user/wallet/add)" \
-    "POST /user/wallet/add (+10)"
-
 chk "$(curl -so /dev/null -w '%{http_code}' -X POST \
        -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-       -d '{"amount":-10}' $BASE/user/wallet/add)" \
-    400 "POST /user/wallet/add (negative)"
+       -d '{"amount":10}' $BASE/user/wallet/add)" \
+    404 "POST /user/wallet/add (removed)"
 
 ok  "$(curl -so /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" $BASE/user/statement)" \
     "GET /user/statement"

@@ -2,10 +2,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { api } from "../lib/api";
-
-const GST_RATE = 0.05;
-
-const RAZORPAY_ENABLED = !!import.meta.env.VITE_RAZORPAY_KEY_ID;
+import { cartTotals } from "../lib/cartTotals";
 
 function loadRazorpayScript() {
   return new Promise((resolve) => {
@@ -19,13 +16,47 @@ function loadRazorpayScript() {
   });
 }
 
+// Opens the Razorpay popup; resolves with the signed payment response.
+async function openRazorpay(orderData, user, description) {
+  const loaded = await loadRazorpayScript();
+  if (!loaded) throw new Error('Failed to load Razorpay. Check your internet connection.');
+  return new Promise((resolve, reject) => {
+    // Customers can retry inside the popup, so a failed attempt only counts once they close it
+    let failure = null;
+    const rzp = new window.Razorpay({
+      key:         orderData.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID,
+      amount:      orderData.amount,
+      currency:    orderData.currency,
+      order_id:    orderData.orderId,
+      name:        'Gir Rituals',
+      description,
+      prefill: {
+        name:    `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim(),
+        email:   user?.email ?? '',
+        contact: user?.phone ?? '',
+      },
+      theme: { color: '#4a7c59' },
+      handler: (r) => resolve({
+        razorpay_order_id:   r.razorpay_order_id,
+        razorpay_payment_id: r.razorpay_payment_id,
+        razorpay_signature:  r.razorpay_signature,
+      }),
+      modal: { ondismiss: () => reject(new Error(failure || 'Payment cancelled')) },
+    });
+    rzp.on('payment.failed', (resp) => { failure = resp.error?.description || 'Payment failed'; });
+    rzp.open();
+  });
+}
+
 function Payment() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user, walletBalance, paymentMethods, payBill } = useApp();
+  const { user, walletBalance, paymentMethods, bills, cart, products, clearCart, loadUserData } = useApp();
 
-  const amount = Number(searchParams.get("amount") || 0);
+  const isCheckout = searchParams.get("checkout") === "1";
+  const cartSummary = cartTotals(cart, products);
   const billId = searchParams.get("billId");
+  const bill   = isCheckout ? null : bills.find((b) => b.id === billId);
 
   const [processing, setProcessing] = useState(false);
   const [error, setError]           = useState("");
@@ -34,97 +65,74 @@ function Payment() {
   );
   const [useWallet, setUseWallet] = useState(false);
 
-  const gst          = Math.round(amount * GST_RATE);
-  const subtotal     = amount;
+  // Bill amounts already include GST; the server decides the final amount in both cases
+  const gst           = isCheckout ? cartSummary.gst : 0;
+  const subtotal      = isCheckout ? cartSummary.subtotal : (bill?.amount ?? 0);
   const walletApplied = useWallet ? Math.min(walletBalance, subtotal + gst) : 0;
-  const netPayable   = Math.max(0, subtotal + gst - walletApplied);
+  const netPayable    = Math.max(0, subtotal + gst - walletApplied);
 
+  const checkoutReady = !isCheckout || (cart.length > 0 && products.length > 0);
+
+  // The server prices the cart or bill, and only fulfils it once the payment is verified
   const handlePay = async () => {
     setError("");
     setProcessing(true);
-
+    let paymentId = null;
     try {
-      // If entire amount covered by wallet, skip Razorpay
-      if (netPayable === 0) {
-        if (billId) await payBill(billId);
-        navigate(`/payment/success?amount=0&orderId=WALLET-${Date.now().toString().slice(-6)}`);
-        return;
+      const items = cartSummary.items.map(({ productId, quantity, deliveryType }) => ({ productId, quantity, deliveryType }));
+      const started = isCheckout
+        ? await api.startCheckout({ items, useWallet })
+        : await api.startBillPayment({ billId, useWallet });
+      if (!started.completed) {
+        const response = await openRazorpay(started, user, isCheckout ? 'Order payment' : `Bill payment — ${bill.period}`);
+        paymentId = response.razorpay_payment_id;
+        const result = isCheckout
+          ? await api.confirmCheckout(started.checkoutId, response)
+          : await api.verifyPayment(response);
+        if (result.credited) {
+          setUseWallet(false);
+          setError(`We received your ₹${result.amount}, but ${isCheckout ? 'your wallet balance changed before the order was confirmed' : 'the bill was already paid or your wallet balance changed'}. The money has been added to your wallet.`);
+          loadUserData();
+          return;
+        }
       }
-
-      if (!RAZORPAY_ENABLED) {
-        // Dev fallback when Razorpay keys are not configured
-        if (billId) await payBill(billId);
-        navigate(`/payment/success?amount=${netPayable}&orderId=DEV-${Date.now().toString().slice(-6)}`);
-        return;
-      }
-
-      const loaded = await loadRazorpayScript();
-      if (!loaded) throw new Error('Failed to load Razorpay. Check your internet connection.');
-
-      // Create order on backend
-      const orderData = await api.createPaymentOrder(netPayable, billId);
-
-      await new Promise((resolve, reject) => {
-        const rzp = new window.Razorpay({
-          key:         orderData.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID,
-          amount:      orderData.amount,
-          currency:    orderData.currency,
-          order_id:    orderData.orderId,
-          name:        'Gir Rituals',
-          description: billId ? `Bill payment${billId ? ` — ${billId}` : ''}` : 'Order payment',
-          prefill: {
-            name:    `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim(),
-            email:   user?.email ?? '',
-            contact: user?.phone ?? '',
-          },
-          theme: { color: '#4a7c59' },
-          handler: async (response) => {
-            try {
-              await api.verifyPayment({
-                razorpay_order_id:   response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature:  response.razorpay_signature,
-                billId,
-                walletApplied,
-              });
-              navigate(`/payment/success?amount=${netPayable}&orderId=${response.razorpay_payment_id}`);
-              resolve();
-            } catch (err) {
-              reject(err);
-            }
-          },
-          modal: {
-            ondismiss: () => reject(new Error('Payment cancelled')),
-          },
-        });
-        rzp.on('payment.failed', (resp) => {
-          reject(new Error(resp.error?.description || 'Payment failed'));
-        });
-        rzp.open();
-      });
+      navigate(`/payment/success?amount=${started.amountDue}&orderId=${started.checkoutId ?? started.paymentRef}`, { replace: true });
+      if (isCheckout) clearCart();
+      loadUserData();
     } catch (err) {
-      if (err.message === 'Payment cancelled') {
-        setError('Payment was cancelled.');
-      } else {
-        navigate(`/payment/failure?amount=${netPayable}`);
-      }
+      setError(paymentId
+        ? `Your payment went through (${paymentId}) but we could not confirm it yet. Please don't pay again — contact us with this reference.`
+        : err.message);
     } finally {
       setProcessing(false);
     }
   };
+
+  if (!isCheckout && (!bill || bill.status === "paid")) {
+    return (
+      <div style={{ maxWidth: 480, margin: "0 auto", padding: "2rem 1rem", minHeight: "100vh" }}>
+        <h1 className="page-title">Payment</h1>
+        <p style={{ marginBottom: "1rem" }}>{bill ? "This bill is already paid." : "Select a bill to pay."}</p>
+        {error && <p style={{ color: "var(--error)", fontSize: "0.9rem", marginBottom: "1rem" }}>{error}</p>}
+        <Link to="/bills" className="btn btn-primary">Go to Bills</Link>
+      </div>
+    );
+  }
 
   return (
     <div style={{ maxWidth: 480, margin: "0 auto", padding: "2rem 1rem", minHeight: "100vh" }}>
       <h1 className="page-title">Payment</h1>
 
       <div className="card" style={{ marginBottom: "1rem" }}>
-        <h3 style={{ marginBottom: "0.75rem" }}>Order Summary</h3>
+        <h3 style={{ marginBottom: "0.75rem" }}>{isCheckout ? "Order Summary" : `Bill — ${bill.period}`}</h3>
         <div style={{ display: "flex", justifyContent: "space-between", padding: "0.4rem 0", borderBottom: "1px solid var(--border)" }}>
-          <span>Subtotal</span><span>₹{subtotal.toFixed(2)}</span>
+          <span>{isCheckout ? "Subtotal" : "Bill total (incl. GST)"}</span><span>₹{subtotal.toFixed(2)}</span>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", padding: "0.4rem 0", borderBottom: "1px solid var(--border)", color: "var(--text-muted)", fontSize: "0.9rem" }}>
-          <span>GST (5%)</span><span>₹{gst.toFixed(2)}</span>
-        </div>
+        {isCheckout && (
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "0.4rem 0", borderBottom: "1px solid var(--border)", color: "var(--text-muted)", fontSize: "0.9rem" }}>
+            <span>GST (5%)</span><span>₹{gst.toFixed(2)}</span>
+          </div>
+        )}
         {walletApplied > 0 && (
           <div style={{ display: "flex", justifyContent: "space-between", padding: "0.4rem 0", borderBottom: "1px solid var(--border)", color: "var(--green-700)", fontSize: "0.9rem" }}>
             <span>Wallet credit applied</span><span>− ₹{walletApplied.toFixed(2)}</span>
@@ -166,10 +174,10 @@ function Payment() {
         <p style={{ color: "var(--error)", fontSize: "0.9rem", marginBottom: "1rem" }}>{error}</p>
       )}
 
-      <button type="button" className="btn btn-primary" onClick={handlePay} disabled={processing} style={{ width: "100%" }}>
-        {processing ? "Processing…" : netPayable === 0 ? "Pay from Wallet" : `Pay ₹${netPayable.toFixed(2)}`}
+      <button type="button" className="btn btn-primary" onClick={handlePay} disabled={processing || !checkoutReady} style={{ width: "100%" }}>
+        {processing ? "Processing…" : netPayable === 0 ? (walletApplied > 0 ? "Pay from Wallet" : "Confirm") : `Pay ₹${netPayable.toFixed(2)}`}
       </button>
-      <Link to="/cart" className="btn btn-ghost" style={{ display: "block", textAlign: "center", marginTop: "0.75rem" }}>Cancel</Link>
+      <Link to={isCheckout ? "/cart" : "/bills"} className="btn btn-ghost" style={{ display: "block", textAlign: "center", marginTop: "0.75rem" }}>Cancel</Link>
     </div>
   );
 }
@@ -185,7 +193,7 @@ function PaymentSuccess() {
       <p style={{ margin: "1rem 0", color: "var(--text-muted)" }}>
         {orderId} · ₹{amount} paid
       </p>
-      <p style={{ fontSize: "0.9rem", marginBottom: "2rem" }}>Bills and schedule updated. Confirmation sent to your email and WhatsApp.</p>
+      <p style={{ fontSize: "0.9rem", marginBottom: "2rem" }}>You can see the details in your orders, schedule and bills.</p>
       <Link to="/home" className="btn btn-primary" style={{ marginBottom: "0.5rem", maxWidth: 280 }}>Go to Home</Link>
       <Link to="/schedule" className="btn btn-secondary" style={{ maxWidth: 280 }}>View Schedule</Link>
     </div>
@@ -201,7 +209,7 @@ function PaymentFailure() {
       <h1>Payment Failed</h1>
       <p style={{ margin: "1rem 0" }}>Could not process ₹{amount}. Your cart is preserved.</p>
       <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "1.5rem" }}>Please try again or use a different payment method.</p>
-      <Link to={`/payment?amount=${amount}`} className="btn btn-primary" style={{ marginBottom: "0.5rem", maxWidth: 280 }}>Retry Payment</Link>
+      <Link to="/bills" className="btn btn-primary" style={{ marginBottom: "0.5rem", maxWidth: 280 }}>Back to Bills</Link>
       <Link to="/checkout" className="btn btn-secondary" style={{ marginBottom: "0.5rem", maxWidth: 280 }}>Change Method</Link>
       <Link to="/contact" className="btn btn-ghost" style={{ maxWidth: 280 }}>Request Refund / Store Credit</Link>
     </div>

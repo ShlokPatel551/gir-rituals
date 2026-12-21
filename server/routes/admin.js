@@ -6,6 +6,7 @@ import db from '../db.js';
 import { requireAdmin, requireAdminRole } from '../middleware/auth.js';
 import { JWT_SECRET as SECRET } from '../lib/secret.js';
 import { notify } from '../lib/notify.js';
+import { setSubscriptionStatus } from '../lib/subscriptions.js';
 
 const router = Router();
 
@@ -32,7 +33,7 @@ router.post('/login', (req, res) => {
   if (!u || !bcrypt.compareSync(password, u.password_hash))
     return res.status(401).json({ error: 'Invalid credentials' });
 
-  const adminRole = u.admin_role || 'owner';
+  const adminRole = u.admin_role;
   const token = jwt.sign({ id: u.id, email: u.email, name: `${u.first_name} ${u.last_name}`, isAdmin: true, role: 'admin', adminRole }, SECRET, { expiresIn: '15m' });
 
   const raw  = randomBytes(32).toString('hex');
@@ -151,10 +152,11 @@ router.get('/billing', requireAdmin, (req, res) => {
   const rows  = db.prepare(
     'SELECT b.*,u.first_name,u.last_name,u.email,u.client_id FROM bills b JOIN users u ON b.user_id=u.id ORDER BY b.due_date DESC LIMIT ? OFFSET ?'
   ).all(limit, offset);
-  const total   = db.prepare('SELECT COUNT(*) as c FROM bills').get().c;
-  const unpaid  = db.prepare("SELECT COUNT(*) as c FROM bills WHERE status='unpaid'").get().c;
-  const revenue = db.prepare("SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='paid'").get().r;
-  res.json({ rows, total, unpaid, revenue });
+  const total       = db.prepare('SELECT COUNT(*) as c FROM bills').get().c;
+  const unpaid      = db.prepare("SELECT COUNT(*) as c FROM bills WHERE status='unpaid'").get().c;
+  const revenue     = db.prepare("SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='paid'").get().r;
+  const outstanding = db.prepare("SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='unpaid'").get().r;
+  res.json({ rows, total, unpaid, revenue, outstanding });
 });
 
 // ── Finance ───────────────────────────────────────────────────────
@@ -195,9 +197,19 @@ router.get('/refunds', requireAdmin, (req, res) => {
   res.json({ rows, total });
 });
 
-// ── OTP logs (internal debug) ─────────────────────────────────────
-router.get('/otp-logs', requireAdmin, (req, res) => {
-  const rows = db.prepare('SELECT * FROM otps ORDER BY created_at DESC LIMIT 100').all();
+// ── Auto-billing: generate bills for a period ─────────────────────
+router.post('/billing/generate', requireAdmin, requireAdminRole('owner', 'manager'), (req, res) => {
+  const { period } = req.body;
+  if (!period || !/^\d{4}-\d{2}$/.test(period))
+    return res.status(400).json({ error: 'period must be YYYY-MM (e.g. 2026-07)' });
+
+  const result = generateBillsForPeriod(period);
+  res.json(result);
+});
+
+// ── OTP logs (owner-only debug) ───────────────────────────────────
+router.get('/otp-logs', requireAdmin, requireAdminRole('owner'), (req, res) => {
+  const rows = db.prepare('SELECT id, identifier, purpose, attempts, used, expires_at, created_at FROM otps ORDER BY created_at DESC LIMIT 100').all();
   res.json(rows);
 });
 
@@ -218,7 +230,7 @@ router.get('/team', requireAdmin, requireAdminRole('owner'), (req, res) => {
     lastName:   u.last_name,
     email:      u.email,
     phone:      u.phone || '',
-    adminRole:  u.admin_role || 'owner',
+    adminRole:  u.admin_role,
     createdAt:  u.created_at,
   })));
 });
@@ -383,8 +395,9 @@ router.put('/deliveries/status', requireAdmin, (req, res) => {
 
 // ── App Settings (owner only) ─────────────────────────────────────
 const SETTING_KEYS = new Set([
-  'twilio_account_sid', 'twilio_auth_token', 'twilio_whatsapp_from',
-  'twilio_sms_from', 'gst_cgst', 'gst_sgst', 'gst_igst', 'holidays',
+  'twilio_account_sid', 'twilio_auth_token', 'twilio_whatsapp_from', 'twilio_sms_from',
+  'msg91_auth_key', 'msg91_whatsapp_number',
+  'gst_cgst', 'gst_sgst', 'gst_igst', 'holidays',
 ]);
 
 router.get('/settings', requireAdminRole('owner'), (req, res) => {
@@ -405,6 +418,7 @@ router.put('/settings', requireAdminRole('owner'), (req, res) => {
     if (v === '••••••••') continue; // masked placeholder — skip
     upsert.run(k, String(v));
   }
+  invalidateCredCache(); // so otp.js / comms-send.js pick up new values immediately
   res.json({ success: true });
 });
 
@@ -770,7 +784,7 @@ router.patch('/subscriptions/:id', requireAdmin, (req, res) => {
   `).get(req.params.id);
   if (!sub) return res.status(404).json({ error: 'Subscription not found' });
 
-  db.prepare('UPDATE subscriptions SET status=? WHERE id=?').run(status, sub.id);
+  setSubscriptionStatus(sub.id, status);
 
   const msg = {
     active:    `Your ${sub.product_name} delivery has been resumed.`,
@@ -784,6 +798,8 @@ router.patch('/subscriptions/:id', requireAdmin, (req, res) => {
 
 // ── Comms helpers ────────────────────────────────────────────────
 import { sendCommsMessage, sendBroadcast, CHANNELS_STATUS } from '../lib/comms-send.js';
+import { generateBillsForPeriod } from '../lib/autoBilling.js';
+import { invalidateCredCache } from '../lib/credentials.js';
 
 // ── Comms: channel status ─────────────────────────────────────────
 router.get('/comms/status', requireAdmin, (req, res) => {

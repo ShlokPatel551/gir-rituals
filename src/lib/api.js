@@ -73,7 +73,7 @@ export const api = {
   sendOtp:         (identifier)                   => request('/auth/otp/send',         { method: 'POST', body: { identifier } }),
   verifyOtp:       (identifier, code)             => request('/auth/otp/verify',       { method: 'POST', body: { identifier, code } }),
   googleAuth:      (accessToken)                  => request('/auth/google',           { method: 'POST', body: { accessToken } }),
-  appleAuth:       (identityToken, firstName, lastName, email) => request('/auth/apple', { method: 'POST', body: { identityToken, firstName, lastName, email } }),
+  appleAuth:       (identityToken, firstName, lastName) => request('/auth/apple', { method: 'POST', body: { identityToken, firstName, lastName } }),
   forgotPassword:  (email)                        => request('/auth/forgot-password',  { method: 'POST', body: { email } }),
   resetPassword:   (email, code, newPassword)     => request('/auth/reset-password',   { method: 'POST', body: { email, code, newPassword } }),
   changePassword:  (currentPassword, newPassword) => request('/auth/change-password',  { method: 'POST', body: { currentPassword, newPassword } }),
@@ -95,12 +95,12 @@ export const api = {
 
   // Bills
   getBills: ()         => request('/bills'),
-  payBill:  (id, data) => request(`/bills/${id}/pay`, { method: 'POST', body: data }),
 
   // Orders
   getOrders:   ()      => request('/orders'),
   cancelOrder: (id)    => request(`/orders/${id}/cancel`, { method: 'PUT' }),
-  createOrder: (data)  => request('/orders',              { method: 'POST', body: data }),
+  startCheckout:   (data)     => request('/orders/checkout',               { method: 'POST', body: data }),
+  confirmCheckout: (id, data) => request(`/orders/checkout/${id}/confirm`, { method: 'POST', body: data }),
 
   // Schedule
   getSchedule: (month) => request(`/schedule${month ? `?month=${encodeURIComponent(month)}` : ''}`),
@@ -120,8 +120,8 @@ export const api = {
   resumeRitual:  (id)   => request(`/rituals/${id}/resume`, { method: 'POST' }),
 
   // Payments (Razorpay)
-  createPaymentOrder: (amount, billId) => request('/payments/create-order', { method: 'POST', body: { amount, billId } }),
-  verifyPayment:      (data)           => request('/payments/verify',       { method: 'POST', body: data }),
+  startBillPayment: (data) => request('/payments/create-order', { method: 'POST', body: data }),
+  verifyPayment:    (data) => request('/payments/verify',       { method: 'POST', body: data }),
 
   // Admin — auth + dashboard
   adminLogin:     (email, password) => request('/admin/login',      { method: 'POST', body: { email, password } }),
@@ -135,7 +135,8 @@ export const api = {
   adminOrders: (page, limit) => request(`/admin/orders?page=${page||1}&limit=${limit||50}`),
 
   // Admin — billing
-  adminBilling: (page, limit) => request(`/admin/billing?page=${page||1}&limit=${limit||50}`),
+  adminBilling:        (page, limit) => request(`/admin/billing?page=${page||1}&limit=${limit||50}`),
+  adminGenerateBills:  (period)      => request('/admin/billing/generate', { method: 'POST', body: { period } }),
 
   // Admin — finance
   adminFinance: () => request('/admin/finance'),
