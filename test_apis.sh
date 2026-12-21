@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 BASE="http://localhost:3001/api"
 
-TOKEN="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwiY2xpZW50SWQiOiJHUjdLMk05WCIsImZpcnN0TmFtZSI6IkRlbW8iLCJsYXN0TmFtZSI6IkN1c3RvbWVyIiwiZW1haWwiOiJkZW1vQGdpcnJpdHVhbHMuY29tIiwicGhvbmUiOiI5ODc2NTQzMjEwIiwid2FsbGV0QmFsYW5jZSI6MjEwLCJpc0FkbWluIjpmYWxzZSwicm9sZSI6ImN1c3RvbWVyIiwiYmlsbGluZ0FkZHJlc3MiOnsic3RyZWV0IjoiMTIgRmFybSBMYW5lIiwiY2l0eSI6IkFobWVkYWJhZCIsInN0YXRlIjoiR3VqYXJhdCIsInBpbkNvZGUiOiIzODAwMDEifSwiZGVsaXZlcnlBZGRyZXNzIjp7InN0cmVldCI6IjEyIEZhcm0gTGFuZSIsImNpdHkiOiJBaG1lZGFiYWQiLCJzdGF0ZSI6Ikd1amFyYXQiLCJwaW5Db2RlIjoiMzgwMDAxIn0sImlhdCI6MTc4MDgyMzY5NCwiZXhwIjoxNzgwODI3Mjk0fQ.hmHGMTUqMZ1bNBAoZdHLbLqJeEvEFlw8hSxdt3csUGc"
+: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD to the owner password}"
+
+TOKEN=$(curl -sX POST $BASE/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"demo@girrituals.com","password":"Demo@1234"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
 
 ADMIN_LOGIN=$(curl -sb /tmp/gir_admin_cookies.txt -sX POST $BASE/admin/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"owner@girrituals.com","password":"password123"}')
+  -d "{\"email\":\"owner@girrituals.com\",\"password\":\"$ADMIN_PASSWORD\"}")
 ADMIN_TOKEN=$(echo $ADMIN_LOGIN | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
 
 PASS=0; FAIL=0

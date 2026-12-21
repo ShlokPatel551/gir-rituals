@@ -1,44 +1,16 @@
 import db from '../db.js';
 import { notify } from './notify.js';
 import { indiaDate } from './dates.js';
-
-function daysInMonth(year, month) {
-  return new Date(year, month, 0).getDate(); // month is 1-based
-}
+import { BILLABLE, daysInMonth, subscriptionDays } from './subscriptions.js';
 
 export function previousMonthPeriod() {
   const [year, month] = indiaDate().split('-').map(Number);
   return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
 }
 
-// Subscriptions that ran during a period. Cancelled ones count up to the day they were stopped.
-const BILLABLE = `(s.status IN ('active','paused')
-    OR (s.status='cancelled' AND EXISTS (SELECT 1 FROM subscription_pauses sp WHERE sp.subscription_id=s.id)))`;
-
-// Days to charge for: every day since the start date, except days marked paused or while
-// the subscription was stopped. A day marked delivered is always charged.
-function billableDays(sub, period, totalDays) {
-  const marked = new Map(
-    db.prepare('SELECT date, LOWER(status) AS status FROM deliveries WHERE subscription_id=? AND date LIKE ?')
-      .all(sub.id, `${period}-%`).map(d => [d.date, d.status])
-  );
-  const pauses = db.prepare('SELECT from_date, to_date FROM subscription_pauses WHERE subscription_id=?').all(sub.id);
-
-  let days = 0;
-  for (let d = 1; d <= totalDays; d++) {
-    const date = `${period}-${String(d).padStart(2, '0')}`;
-    if (sub.start_date && date < sub.start_date) continue;
-    const status  = marked.get(date);
-    const stopped = status === 'paused' || pauses.some(p => p.from_date <= date && (!p.to_date || date <= p.to_date));
-    if (status === 'delivered' || !stopped) days++;
-  }
-  return days;
-}
-
 export function generateBillsForPeriod(period, logger) {
   const [year, month] = period.split('-').map(Number);
-  const totalDays = daysInMonth(year, month);
-  const lastDay   = `${period}-${String(totalDays).padStart(2, '0')}`;
+  const lastDay   = `${period}-${String(daysInMonth(period)).padStart(2, '0')}`;
   const label     = new Date(year, month - 1, 1)
     .toLocaleString('en-IN', { month: 'long', year: 'numeric' });
 
@@ -81,7 +53,7 @@ export function generateBillsForPeriod(period, logger) {
     let subtotal = 0;
 
     for (const sub of subs) {
-      const activeDays = billableDays(sub, period, totalDays);
+      const activeDays = subscriptionDays(sub, period).filter(d => d.billable).length;
       if (activeDays <= 0) continue;
 
       const lineAmount = Math.round(activeDays * sub.quantity * sub.price);

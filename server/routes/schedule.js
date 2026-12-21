@@ -1,35 +1,42 @@
 import { Router } from 'express';
 import db from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
+import { indiaDate } from '../lib/dates.js';
+import { BILLABLE, subscriptionDays } from '../lib/subscriptions.js';
 
 const router = Router();
 
+// GET /api/schedule?month=YYYY-MM — the customer's subscriptions and what is due each day
 router.get('/', requireAuth, (req, res) => {
-  const month = req.query.month || new Date().toISOString().slice(0, 7);
-  const [year, mon] = month.split('-').map(Number);
-  const daysInMonth = new Date(year, mon, 0).getDate();
+  const today = indiaDate();
+  const month = req.query.month ?? today.slice(0, 7);
+  if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+    return res.status(400).json({ error: 'month must be YYYY-MM' });
 
-  const subs = db.prepare(
-    'SELECT s.*,p.name,p.price FROM subscriptions s JOIN products p ON s.product_id=p.id WHERE s.user_id=?'
-  ).all(req.user.id);
-
-  if (!subs.length) return res.json([]);
+  const subs = db.prepare(`
+    SELECT s.*, p.name, p.price, p.unit FROM subscriptions s
+    JOIN products p ON p.id = s.product_id
+    WHERE s.user_id=? AND ${BILLABLE} ORDER BY s.id
+  `).all(req.user.id);
 
   const entries = [];
-  for (let day = 1; day <= daysInMonth; day++) {
-    const date = `${month}-${String(day).padStart(2, '0')}`;
-    for (const s of subs) {
-      const delivery = db.prepare('SELECT * FROM deliveries WHERE subscription_id=? AND date=?').get(s.id, date);
+  for (const s of subs) {
+    for (const day of subscriptionDays(s, month)) {
+      if (s.status === 'cancelled' && day.status === 'paused') continue; // no longer a customer of this item
+      const status = day.status !== 'active' ? day.status : day.date < today ? 'unconfirmed' : 'scheduled';
       entries.push({
-        date,
-        productName: s.name,
-        qty: s.quantity,
-        rate: s.price,
-        status: delivery?.status || (s.status === 'paused' ? 'Paused' : 'Pending'),
+        date: day.date, subscriptionId: s.id, productId: s.product_id, productName: s.name,
+        unit: s.unit, qty: s.quantity, rate: s.price, status, billable: day.billable,
       });
     }
   }
-  res.json(entries);
+
+  res.json({
+    month, today, entries,
+    subscriptions: subs.filter(s => s.status !== 'cancelled').map(s => ({
+      id: s.id, productName: s.name, unit: s.unit, quantity: s.quantity, status: s.status,
+    })),
+  });
 });
 
 export default router;

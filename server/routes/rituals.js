@@ -21,8 +21,11 @@ router.post('/', requireAuth, (req, res) => {
   const { productId, quantity = 1, frequency = 'daily' } = req.body;
   if (!productId) return res.status(400).json({ error: 'productId is required' });
 
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100)
+    return res.status(400).json({ error: 'Quantity must be between 1 and 100' });
+
   const product = db.prepare('SELECT * FROM products WHERE id=?').get(productId);
-  if (!product) return res.status(404).json({ error: 'Product not found' });
+  if (!product || !product.in_stock) return res.status(404).json({ error: 'This product is not available' });
 
   const existing = db.prepare(
     "SELECT id FROM subscriptions WHERE user_id=? AND product_id=? AND status IN ('active','paused')"
@@ -34,7 +37,7 @@ router.post('/', requireAuth, (req, res) => {
 
   db.prepare(
     'INSERT INTO subscriptions (id, user_id, product_id, quantity, frequency, status, start_date) VALUES (?,?,?,?,?,?,?)'
-  ).run(id, req.user.id, productId, Number(quantity), frequency, 'active', startDate);
+  ).run(id, req.user.id, productId, quantity, frequency, 'active', startDate);
 
   notify(req.user.id, 'Subscription Confirmed', `Your daily ${product.name} delivery starts tomorrow!`, '/schedule');
 

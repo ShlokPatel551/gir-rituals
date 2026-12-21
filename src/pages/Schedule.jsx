@@ -1,7 +1,8 @@
-import { useState, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
+import { api } from "../lib/api";
 import "./Schedule.css";
 
 /* ── Images ─────────────────────────────────────────────────── */
@@ -12,7 +13,18 @@ const TABLE_IMGS = {
 
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
+const STATUS_LABEL = {
+  delivered:   "Delivered",
+  paused:      "Paused",
+  scheduled:   "Scheduled",
+  unconfirmed: "Not confirmed", // past day the farm has not marked as delivered
+};
+
 /* ── Helpers ─────────────────────────────────────────────────── */
+// Deliveries and billing run on India dates, whatever timezone the device is in
+function indiaToday() {
+  return new Date(`${new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })}T00:00:00`);
+}
 function getDaysInMonth(month, year) {
   return new Date(year, month + 1, 0).getDate();
 }
@@ -24,38 +36,56 @@ function getMonthLabel(month, year) {
     month: "long", year: "numeric",
   });
 }
-function getDayStatus(day, month, year, today) {
-  const d = new Date(year, month, day);
-  if (d > today) return "future";
-  if (day % 7 === 0) return "paused";
-  if (day % 11 === 0) return "extra";
-  if (day % 13 === 0) return "cancelled";
-  return "delivered";
+function monthKey(month, year) {
+  return `${year}-${String(month + 1).padStart(2, "0")}`;
 }
-function buildScheduleForDay(day, month, year, today) {
-  const status = getDayStatus(day, month, year, today);
-  if (status === "future") return [];
-  const label =
-    status === "paused"    ? "Paused"    :
-    status === "extra"     ? "Extra"     :
-    status === "cancelled" ? "Cancelled" : "Delivered";
-  if (status === "paused" || status === "cancelled") {
-    return [{ key: "milk", productName: "A2 Gir Cow Milk (Full Cream)", subtitle: "500ml Bottle", qty: 0, rate: 85, status: label }];
-  }
-  return [
-    { key: "milk", productName: "A2 Gir Cow Milk (Full Cream)", subtitle: "500ml Bottle", qty: 2, rate: 85,  status: label },
-    { key: "ghee", productName: "Traditional Cultured Ghee",    subtitle: "250g Jar",      qty: 1, rate: 650, status: label },
-  ];
+function dateKey(day, month, year) {
+  return `${monthKey(month, year)}-${String(day).padStart(2, "0")}`;
+}
+function rupees(n) {
+  return `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
+// Paused days are not charged
+function amountOf(e) {
+  return e.billable ? e.qty * e.rate : 0;
+}
+// One status for the whole day: delivered once anything is, paused only if everything is
+function dayStatus(entries) {
+  if (entries.length === 0) return null;
+  for (const s of ["delivered", "unconfirmed", "scheduled"])
+    if (entries.some(e => e.status === s)) return s;
+  return "paused";
+}
+
+function useSchedule(month) {
+  const [result, setResult] = useState({ month: null, data: null, error: "" });
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    api.getSchedule(month)
+      .then(data => { if (current) setResult({ month, data, error: "" }); })
+      .catch(err => { if (current) setResult({ month, data: null, error: err.message }); });
+    return () => { current = false; };
+  }, [month, version]);
+
+  const reload  = useCallback(() => setVersion(v => v + 1), []);
+  const loading = result.month !== month;
+  return { data: loading ? null : result.data, error: loading ? "" : result.error, loading, reload };
 }
 
 /* ── Main Schedule ───────────────────────────────────────────── */
 function Schedule() {
-  const today = useMemo(() => new Date(), []);
+  const today = useMemo(indiaToday, []);
+  const { loadUserData } = useApp();
   const { showToast } = useToast();
 
   const [viewMonth,   setViewMonth]   = useState(today.getMonth());
   const [viewYear,    setViewYear]    = useState(today.getFullYear());
   const [selectedDay, setSelectedDay] = useState(today.getDate());
+  const [saving,      setSaving]      = useState(null);
+
+  const { data, error, loading, reload } = useSchedule(monthKey(viewMonth, viewYear));
 
   const daysInMonth    = getDaysInMonth(viewMonth, viewYear);
   const firstDayOfWeek = getFirstDayOfWeek(viewMonth, viewYear);
@@ -82,18 +112,43 @@ function Schedule() {
   };
 
   const allDays = Array.from({ length: daysInMonth }, (_, i) => i + 1);
-  const deliveredCount = allDays.filter(d => getDayStatus(d, viewMonth, viewYear, today) === "delivered").length;
-  const extraCount     = allDays.filter(d => getDayStatus(d, viewMonth, viewYear, today) === "extra").length;
-  const pausedCount    = allDays.filter(d => getDayStatus(d, viewMonth, viewYear, today) === "paused").length;
-  const totalDelivered = deliveredCount + extraCount;
-  const dailyRate      = 85 * 2 + 650;
-  const spent          = totalDelivered * dailyRate;
-  const projected      = daysInMonth * dailyRate;
 
-  const entries    = buildScheduleForDay(selectedDay, viewMonth, viewYear, today);
-  const selStatus  = getDayStatus(selectedDay, viewMonth, viewYear, today);
+  const byDate = useMemo(() => {
+    const map = {};
+    for (const e of data?.entries ?? []) (map[e.date] ??= []).push(e);
+    return map;
+  }, [data]);
+  const entriesOn = (day) => byDate[dateKey(day, viewMonth, viewYear)] ?? [];
+
+  const allEntries     = data?.entries ?? [];
+  const subscriptions  = data?.subscriptions ?? [];
+  const statuses       = allDays.map(d => dayStatus(entriesOn(d)));
+  const deliveredCount = statuses.filter(s => s === "delivered").length;
+  const pausedCount    = statuses.filter(s => s === "paused").length;
+  const plannedCount   = statuses.filter(s => s && s !== "paused").length;
+  const cost      = (list) => list.reduce((sum, e) => sum + amountOf(e), 0);
+  const soFar     = cost(allEntries.filter(e => e.date <= data.today));
+  const projected = cost(allEntries);
+
+  const entries    = entriesOn(selectedDay);
+  const selStatus  = dayStatus(entries);
   const selDateStr = new Date(viewYear, viewMonth, selectedDay)
     .toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+  const handleToggle = async (sub) => {
+    const pausing = sub.status === "active";
+    setSaving(sub.id);
+    try {
+      await (pausing ? api.pauseRitual(sub.id) : api.resumeRitual(sub.id));
+      showToast(pausing ? `${sub.productName} paused.` : `${sub.productName} resumed.`);
+      reload();
+      loadUserData();
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      setSaving(null);
+    }
+  };
 
   return (
     <div className="sc-page">
@@ -107,11 +162,8 @@ function Schedule() {
           </p>
         </div>
         <div className="sc-header-actions">
-          <Link to="/home" className="sc-btn-outline">
-            Pause Delivery
-          </Link>
           <Link to="/bills" className="sc-btn-primary">
-            Pay Now
+            View Bills
           </Link>
         </div>
       </div>
@@ -139,7 +191,8 @@ function Schedule() {
               <div className="sc-legend">
                 <span className="sc-legend-item sc-legend-delivered">Delivered</span>
                 <span className="sc-legend-item sc-legend-paused">Paused</span>
-                <span className="sc-legend-item sc-legend-cancelled">Cancelled</span>
+                <span className="sc-legend-item sc-legend-scheduled">Scheduled</span>
+                <span className="sc-legend-item sc-legend-unconfirmed">Not confirmed</span>
               </div>
             </div>
 
@@ -158,7 +211,7 @@ function Schedule() {
 
               {/* Current-month day buttons */}
               {allDays.map(day => {
-                const status  = getDayStatus(day, viewMonth, viewYear, today);
+                const status  = statuses[day - 1];
                 const isToday = isCurrentMonth && day === today.getDate();
                 const isSel   = day === selectedDay;
                 return (
@@ -173,7 +226,7 @@ function Schedule() {
                     onClick={() => setSelectedDay(day)}
                   >
                     <span className={`sc-day-num${isSel ? " sc-day-num-sel" : ""}`}>{day}</span>
-                    {status !== "future" && <span className={`sc-dot sc-dot-${status}`} />}
+                    {status && <span className={`sc-dot sc-dot-${status}`} />}
                   </button>
                 );
               })}
@@ -184,21 +237,16 @@ function Schedule() {
           <div className="sc-table-card">
             <div className="sc-table-hdr">
               <h4 className="sc-table-title">Schedule for {selDateStr}</h4>
-              {selStatus === "delivered" || selStatus === "extra" ? (
-                <span className="sc-tbl-badge sc-tbl-badge-active">Active Today</span>
-              ) : selStatus === "paused" ? (
-                <span className="sc-tbl-badge sc-tbl-badge-paused">Paused</span>
-              ) : selStatus === "cancelled" ? (
-                <span className="sc-tbl-badge sc-tbl-badge-cancelled">Cancelled</span>
-              ) : (
-                <span className="sc-tbl-badge sc-tbl-badge-future">Upcoming</span>
+              {selStatus && (
+                <span className={`sc-tbl-badge sc-tbl-badge-${selStatus}`}>{STATUS_LABEL[selStatus]}</span>
               )}
             </div>
 
             {entries.length === 0 ? (
               <div className="sc-empty">
                 <span className="material-symbols-outlined sc-empty-icon">event_busy</span>
-                <p>No delivery scheduled for this day.</p>
+                <p>{loading ? "Loading your schedule…" : error ? `Could not load your schedule: ${error}` : "No delivery scheduled for this day."}</p>
+                {error && <button type="button" className="sc-btn-outline" onClick={reload}>Try again</button>}
               </div>
             ) : (
               <div className="sc-table-wrap">
@@ -213,27 +261,27 @@ function Schedule() {
                     </tr>
                   </thead>
                   <tbody>
-                    {entries.map((e, i) => (
-                      <tr key={i} className="sc-tr">
+                    {entries.map(e => (
+                      <tr key={e.subscriptionId} className="sc-tr">
                         <td className="sc-td">
                           <div className="sc-product-cell">
-                            <img
-                              src={TABLE_IMGS[e.key]}
+                            {TABLE_IMGS[e.productId] && <img
+                              src={TABLE_IMGS[e.productId]}
                               alt={e.productName}
                               className="sc-product-thumb"
                               onError={ev => { ev.target.style.display = "none"; }}
-                            />
+                            />}
                             <div>
                               <p className="sc-product-name">{e.productName}</p>
-                              <p className="sc-product-sub">{e.subtitle}</p>
+                              <p className="sc-product-sub">{e.unit}</p>
                             </div>
                           </div>
                         </td>
                         <td className="sc-td sc-td-center">{e.qty}</td>
                         <td className="sc-td sc-td-right">₹{e.rate.toFixed(2)}</td>
-                        <td className="sc-td sc-td-right sc-td-amount">₹{(e.qty * e.rate).toFixed(2)}</td>
+                        <td className="sc-td sc-td-right sc-td-amount">₹{amountOf(e).toFixed(2)}</td>
                         <td className="sc-td sc-td-right">
-                          <span className={`sc-badge sc-badge-${e.status.toLowerCase()}`}>{e.status}</span>
+                          <span className={`sc-badge sc-badge-${e.status}`}>{STATUS_LABEL[e.status]}</span>
                         </td>
                       </tr>
                     ))}
@@ -253,25 +301,26 @@ function Schedule() {
               {getMonthLabel(viewMonth, viewYear).split(" ")[0]} Summary
             </h5>
             <div className="sc-stats-row">
-              <span className="sc-stats-row-lbl">Total Deliveries</span>
-              <span className="sc-stats-row-val">{totalDelivered} / {daysInMonth}</span>
+              <span className="sc-stats-row-lbl">Days Delivered</span>
+              <span className="sc-stats-row-val">{deliveredCount} / {plannedCount}</span>
             </div>
             <div className="sc-progress-track">
               <div
                 className="sc-progress-fill"
-                style={{ width: daysInMonth ? `${(totalDelivered / daysInMonth) * 100}%` : "0%" }}
+                style={{ width: plannedCount ? `${(deliveredCount / plannedCount) * 100}%` : "0%" }}
               />
             </div>
             <div className="sc-stats-grid">
               <div>
-                <p className="sc-stat-lbl">Spent</p>
-                <p className="sc-stat-val">₹{spent.toLocaleString("en-IN")}</p>
+                <p className="sc-stat-lbl">So far</p>
+                <p className="sc-stat-val">{rupees(soFar)}</p>
               </div>
               <div>
                 <p className="sc-stat-lbl">Projected</p>
-                <p className="sc-stat-val">₹{projected.toLocaleString("en-IN")}</p>
+                <p className="sc-stat-val">{rupees(projected)}</p>
               </div>
             </div>
+            <p className="sc-stats-note">Estimates before GST. Your monthly bill has the final amount.</p>
           </div>
 
           {/* Pro Tip */}
@@ -282,22 +331,39 @@ function Schedule() {
             <div>
               <h6 className="sc-tip-title">Pro Tip</h6>
               <p className="sc-tip-desc">
-                Planning a vacation? You can pause your deliveries up to 24 hours in advance to avoid wastage.
+                Going away? Pause your deliveries here and resume them when you are back. You are not charged for paused days.
               </p>
-              <Link to="/contact" className="sc-tip-link">Learn More</Link>
             </div>
           </div>
 
-          {/* Modified Slots */}
+          {/* Subscriptions */}
           <div className="sc-card sc-modified-card">
             <div className="sc-modified-top">
               <span className="material-symbols-outlined sc-modified-icon">edit_calendar</span>
-              <h5 className="sc-modified-title">Modified Slots</h5>
+              <h5 className="sc-modified-title">Your Rituals</h5>
             </div>
+            {subscriptions.map(sub => (
+              <div key={sub.id} className="sc-ritual-row">
+                <div>
+                  <p className="sc-product-name">{sub.productName}</p>
+                  <p className="sc-product-sub">{sub.quantity} × {sub.unit} daily{sub.status === "paused" ? " · Paused" : ""}</p>
+                </div>
+                <button
+                  type="button"
+                  className="sc-btn-outline sc-ritual-btn"
+                  disabled={saving !== null}
+                  onClick={() => handleToggle(sub)}
+                >
+                  {sub.status === "paused" ? "Resume" : "Pause"}
+                </button>
+              </div>
+            ))}
             <p className="sc-modified-desc">
-              {pausedCount > 0
-                ? `${pausedCount} pause${pausedCount > 1 ? "s" : ""} scheduled this month.`
-                : "No modifications pending for this week. Your ritual follows the standard schedule."}
+              {loading ? "Loading…"
+                : error ? "Unavailable right now."
+                : subscriptions.length === 0 ? "You have no daily deliveries yet."
+                : pausedCount > 0 ? `${pausedCount} paused day${pausedCount > 1 ? "s" : ""} this month.`
+                : "Pausing starts today. Resuming restarts deliveries tomorrow."}
             </p>
           </div>
         </div>
@@ -305,15 +371,10 @@ function Schedule() {
 
       {/* ══ FAB ══ */}
       <div className="sc-fab-wrap">
-        <button
-          type="button"
-          className="sc-fab"
-          onClick={() => showToast("Custom ritual booking coming soon.", "info")}
-          aria-label="Add New Ritual"
-        >
+        <Link to="/products" className="sc-fab" aria-label="Add New Ritual">
           <span className="material-symbols-outlined" style={{ fontSize: 28 }}>add</span>
           <span className="sc-fab-tip">Add New Ritual</span>
-        </button>
+        </Link>
       </div>
     </div>
   );
@@ -322,11 +383,12 @@ function Schedule() {
 /* ── DayDetail (light reskin) ────────────────────────────────── */
 function DayDetail() {
   const { day } = useParams();
-  const today = new Date();
-  const d     = Number(day ?? today.getDate());
+  const today = indiaToday();
+  const d     = Math.min(Math.max(Number(day) || today.getDate(), 1), getDaysInMonth(today.getMonth(), today.getFullYear()));
   const month = today.getMonth();
   const year  = today.getFullYear();
-  const entries = buildScheduleForDay(d, month, year, today);
+  const { data, error, loading } = useSchedule(monthKey(month, year));
+  const entries = (data?.entries ?? []).filter(e => e.date === dateKey(d, month, year));
 
   return (
     <div className="sc-page">
@@ -343,15 +405,15 @@ function DayDetail() {
       {entries.length === 0 ? (
         <div className="sc-card sc-empty" style={{ marginTop: "1.5rem" }}>
           <span className="material-symbols-outlined sc-empty-icon">event_busy</span>
-          <p>No deliveries scheduled for this day.</p>
+          <p>{loading ? "Loading…" : error || "No deliveries scheduled for this day."}</p>
         </div>
-      ) : entries.map((e, i) => (
-        <div key={i} className="sc-card" style={{ marginTop: "1rem" }}>
+      ) : entries.map(e => (
+        <div key={e.subscriptionId} className="sc-card" style={{ marginTop: "1rem" }}>
           <strong>{e.productName}</strong>
           <p style={{ margin: "0.5rem 0", color: "#414846" }}>
-            Qty: {e.qty}&nbsp;·&nbsp;Rate: ₹{e.rate}&nbsp;·&nbsp;Total: ₹{e.qty * e.rate}
+            Qty: {e.qty} × {e.unit}&nbsp;·&nbsp;Rate: ₹{e.rate}&nbsp;·&nbsp;Total: ₹{amountOf(e)}
           </p>
-          <span className={`sc-badge sc-badge-${e.status.toLowerCase()}`}>{e.status}</span>
+          <span className={`sc-badge sc-badge-${e.status}`}>{STATUS_LABEL[e.status]}</span>
         </div>
       ))}
 

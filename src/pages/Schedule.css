@@ -751,3 +751,27 @@
 }
 
 .sc-back-link:hover { text-decoration: underline; }
+
+/* ═══════════════════════════════════════════
+   SCHEDULE STATUSES & RITUAL LIST
+═══════════════════════════════════════════ */
+.sc-legend-scheduled::before,   .sc-dot-scheduled   { background: #0ea5e9; }
+.sc-legend-unconfirmed::before, .sc-dot-unconfirmed { background: #a8a29e; }
+.sc-tbl-badge-delivered   { background: #d1fae5; color: #065f46; }
+.sc-tbl-badge-scheduled   { background: #e0f2fe; color: #075985; }
+.sc-tbl-badge-unconfirmed { background: #F2E9DC; color: #6B5040; }
+.sc-badge-scheduled   { background: #f0f9ff; color: #075985; border: 1px solid #bae6fd; }
+.sc-badge-unconfirmed { background: #f5f5f4; color: #57534e; border: 1px solid #d6d3d1; }
+
+.sc-stats-note { margin-top: 0.75rem; font-size: 0.75rem; opacity: 0.75; }
+a.sc-fab { text-decoration: none; }
+
+.sc-ritual-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.sc-ritual-btn { padding: 0.4rem 0.9rem; }
+.sc-ritual-btn:disabled { opacity: 0.5; cursor: default; }

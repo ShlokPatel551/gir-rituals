@@ -47,7 +47,7 @@ const RECIPES = {
 function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { addToCart, addExtra, favourites, toggleFavourite, products } = useApp();
+  const { addToCart, createRitual, favourites, toggleFavourite, products } = useApp();
   const { showToast } = useToast();
   const [openRecipe, setOpenRecipe] = useState(null);
   const [subscribeModal, setSubscribeModal] = useState(false);
@@ -65,10 +65,14 @@ function ProductDetail() {
     addToCart(product.id);
     showToast(`${product.name} added to cart!`);
   };
-  const handleSubscribe = () => {
-    addExtra(product.id, subQty);
+  const handleSubscribe = async () => {
+    try {
+      await createRitual(product.id, subQty);
+      showToast(`Subscribed to ${product.name}! Deliveries start tomorrow.`);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
     setSubscribeModal(false);
-    showToast(`Subscribed to ${product.name}!`);
   };
   return <div>
       <button type="button" className="btn btn-ghost" onClick={() => navigate(-1)} style={{ marginBottom: "1rem" }}>
