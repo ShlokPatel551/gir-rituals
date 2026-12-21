@@ -1,7 +1,26 @@
 import { Router } from 'express';
 import db from '../db.js';
+import { verifyWebhookSignature } from '../lib/razorpay.js';
+import { settleRazorpayOrder } from '../lib/billPayments.js';
 
 const router = Router();
+
+// ── Razorpay ──────────────────────────────────────────────────────
+// Completes orders and bills even if the customer closes the app right after paying.
+// Subscribe to "payment.captured" in the Razorpay dashboard.
+router.post('/razorpay', (req, res, next) => {
+  if (!process.env.RAZORPAY_WEBHOOK_SECRET) return res.status(503).json({ error: 'Webhook not configured' });
+  if (!req.rawBody || !verifyWebhookSignature(req.rawBody, req.get('x-razorpay-signature')))
+    return res.status(400).json({ error: 'Invalid signature' });
+  try {
+    const payment = req.body.payload?.payment?.entity;
+    if (req.body.event === 'payment.captured' && payment?.order_id)
+      settleRazorpayOrder(payment.order_id, payment.id);
+    res.json({ status: 'ok' });
+  } catch (err) {
+    next(err); // a 500 makes Razorpay retry
+  }
+});
 
 // ── Helper: find or create conversation ──────────────────────────
 function findOrCreateConv(clientId, channel) {

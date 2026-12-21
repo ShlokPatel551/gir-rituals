@@ -11,6 +11,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import db from './db.js';
 import { runMigrations } from './lib/migrate.js';
+import { bootstrap } from './lib/bootstrap.js';
 import cors from 'cors';
 import authRoutes         from './routes/auth.js';
 import productRoutes      from './routes/products.js';
@@ -50,6 +51,7 @@ export const logger = pino({
 
 // ── DB migrations ──────────────────────────────────────────────────
 runMigrations();
+bootstrap(logger);
 
 // Lazy cleanup of expired refresh tokens
 try {
@@ -58,6 +60,11 @@ try {
 
 // ── App setup ──────────────────────────────────────────────────────
 const app = express();
+
+// Behind a hosting proxy, take the client IP from X-Forwarded-For so rate limits apply per visitor.
+// The value is the number of proxies in front of the app; /api/health shows the IP it resolves to.
+const proxyHops = Number(process.env.TRUST_PROXY_HOPS ?? (process.env.NODE_ENV === 'production' ? 1 : 0));
+app.set('trust proxy', proxyHops);
 
 // Pino HTTP request logger
 app.use(pinoHttp({
@@ -90,7 +97,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc:  ["'self'"],
-      scriptSrc:   ["'self'", "'unsafe-inline'", 'https://checkout.razorpay.com'],
+      scriptSrc:   ["'self'", "'unsafe-inline'", 'https://checkout.razorpay.com', 'https://accounts.google.com', 'https://appleid.cdn-apple.com'],
       styleSrc:    ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       fontSrc:     ["'self'", 'https://fonts.gstatic.com', 'data:'],
       imgSrc:      ["'self'", 'data:', 'https:', 'blob:'],
@@ -101,10 +108,12 @@ app.use(helmet({
     },
   },
   crossOriginEmbedderPolicy: false,
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' }, // Google and Apple sign-in popups
 }));
 
 app.use(cookieParser());
-app.use(express.json());
+// The raw body is needed to verify Razorpay webhook signatures
+app.use(express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } }));
 
 // ── Rate limiters ──────────────────────────────────────────────────
 const loginLimiter = rateLimit({
@@ -145,11 +154,12 @@ app.use('/api/payments',      paymentRoutes);
 // Webhook routes accept raw bodies (Twilio sends form-encoded)
 app.use('/api/webhooks', express.urlencoded({ extended: false }), webhookRoutes);
 
-app.get('/api/health', (_, res) => res.json({
+app.get('/api/health', (req, res) => res.json({
   status: 'ok',
   app: 'GIR RITUALS API v1',
   env: process.env.NODE_ENV || 'development',
   ts: new Date().toISOString(),
+  ip: req.ip,
 }));
 
 // ── Demo notification enrichment ──────────────────────────────────

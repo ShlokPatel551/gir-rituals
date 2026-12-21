@@ -111,8 +111,7 @@ function AppleLoginBtn({ onError, onStart, onFinish, disabled }) {
       const { token, user } = await api.appleAuth(
         authorization.id_token,
         firstName,
-        lastName,
-        appleUser?.email || ""
+        lastName
       );
       login(user, token);
       navigate("/home");
@@ -317,9 +316,11 @@ function Login() {
             />
           </div>
 
-          <button type="button" className="lr-demo-btn" onClick={fillDemo}>
-            🌿 Fill demo credentials
-          </button>
+          {import.meta.env.MODE === "development" && (
+            <button type="button" className="lr-demo-btn" onClick={fillDemo}>
+              🌿 Fill demo credentials
+            </button>
+          )}
 
           <footer className="lr-footer">
             <p>

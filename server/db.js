@@ -122,8 +122,6 @@ for (const ddl of [
   "ALTER TABLE products ADD COLUMN low_stock_threshold REAL DEFAULT 10",
   "ALTER TABLE products ADD COLUMN shelf_life_days INTEGER DEFAULT 1",
   "ALTER TABLE products ADD COLUMN status TEXT DEFAULT 'active'",
-  "ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'customer'",
-  "ALTER TABLE users ADD COLUMN admin_role TEXT",
 ]) {
   try { rawDb.exec(ddl); } catch {}
 }
@@ -132,6 +130,18 @@ for (const ddl of [
 const db = {
   exec: (sql) => rawDb.exec(sql),
   pragma: () => {},
+  // Returns a function that runs fn atomically. Not nestable.
+  transaction: (fn) => (...args) => {
+    rawDb.exec('BEGIN IMMEDIATE');
+    try {
+      const result = fn(...args);
+      rawDb.exec('COMMIT');
+      return result;
+    } catch (err) {
+      rawDb.exec('ROLLBACK');
+      throw err;
+    }
+  },
   prepare: (sql) => {
     const stmt = rawDb.prepare(sql);
     return {

@@ -1,18 +1,30 @@
 import db from './db.js';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
+import { runMigrations } from './lib/migrate.js';
+import { bootstrap } from './lib/bootstrap.js';
 
-const existing = db.prepare('SELECT COUNT(*) as c FROM users').get();
-if (existing.c > 0) { console.log('Already seeded.'); process.exit(0); }
+// Demo data only. Production databases are set up by the server itself on first start.
+if (process.env.NODE_ENV === 'production') {
+  console.error('Refusing to seed demo data in production.');
+  process.exit(1);
+}
+
+runMigrations();
+
+if (db.prepare("SELECT id FROM users WHERE email='demo@girrituals.com'").get()) {
+  console.log('Already seeded.');
+  process.exit(0);
+}
 
 console.log('Seeding database...');
 
-// Products
-const ip = db.prepare('INSERT OR IGNORE INTO products (id,name,price,unit,image,description,benefits) VALUES (?,?,?,?,?,?,?)');
-ip.run('milk','Pure Gir Cow Milk',70,'litre','🥛','Fresh A2 Gir cow milk delivered daily from our farm in Gir.',JSON.stringify(['A2 protein','Farm fresh daily','No preservatives']));
-ip.run('ghee','Traditional Gir Ghee',1200,'kg','🫙','Hand-churned bilona ghee from pure Gir cow milk.',JSON.stringify(['Bilona method','Rich aroma','Ayurvedic quality']));
-ip.run('paneer','Fresh Gir Paneer',280,'250g','🧀','Soft, crumbly paneer from pure Gir cow milk.',JSON.stringify(['High protein','No preservatives','Made fresh daily']));
-ip.run('curd','Gir Cow Curd',60,'500g','🥣','Thick, probiotic-rich curd set from Gir cow milk.',JSON.stringify(['Probiotic-rich','Digestive aid','Pure A2 milk']));
+// Products and the owner account
+if (!process.env.ADMIN_INITIAL_PASSWORD && !db.prepare('SELECT 1 AS x FROM users WHERE is_admin=1').get()) {
+  process.env.ADMIN_INITIAL_PASSWORD = randomBytes(12).toString('base64url');
+  console.log(`\n⚠️  Generated admin password: ${process.env.ADMIN_INITIAL_PASSWORD}\n   Save this — it will not be shown again.\n`);
+}
+bootstrap();
 
 // Offers
 const io = db.prepare('INSERT OR IGNORE INTO offers (id,title,description,valid_until,products,upcoming,promo_code) VALUES (?,?,?,?,?,?,?)');
@@ -31,17 +43,6 @@ const demoHash = bcrypt.hashSync('Demo@1234', 10);
 db.prepare('INSERT OR IGNORE INTO users (client_id,first_name,last_name,email,phone,password_hash,wallet_balance) VALUES (?,?,?,?,?,?,?)')
   .run('GR7K2M9X','Demo','Customer','demo@girrituals.com','9876543210',demoHash,210);
 const demo = db.prepare('SELECT id FROM users WHERE email=?').get('demo@girrituals.com');
-
-// Admin — password is read from ADMIN_INITIAL_PASSWORD env var.
-// If not set, a random one is generated and printed once to stdout. Save it immediately.
-let adminPassword = process.env.ADMIN_INITIAL_PASSWORD;
-if (!adminPassword) {
-  adminPassword = randomBytes(12).toString('base64url');
-  console.log(`\n⚠️  No ADMIN_INITIAL_PASSWORD set. Generated admin password: ${adminPassword}\n   Save this — it will not be shown again.\n`);
-}
-const adminHash = bcrypt.hashSync(adminPassword, 10);
-db.prepare('INSERT OR IGNORE INTO users (client_id,first_name,last_name,email,phone,password_hash,is_admin) VALUES (?,?,?,?,?,?,?)')
-  .run('GRADMIN01','Admin','Owner','owner@girrituals.com','9876543210',adminHash,1);
 
 if (demo) {
   const uid = demo.id;

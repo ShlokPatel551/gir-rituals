@@ -13,38 +13,6 @@ const ORDER_IMGS = {
   honey:  "https://lh3.googleusercontent.com/aida-public/AB6AXuBCNOyK7_HTwbAMW4DZ59PdwTo0dg8yTMKRp6go0eBbyTxKZI1VzMpAlAwAb754GeYn7jILXdnHAeNNBG9EJVhRHqQwNI9_tR8LnJ6_nxXjYLzsTyenjB0QUJIk9kyLZgB2sBFmTFCm6H3oxk3frSTOegnTlNJnM0NT6D6gCnqqQpR8u1vDkcuVRZSm-wINzvOmmxsGDRpflXVP68KqVKJJwicJJ36raXQKC3DbVtyr15CsuT59qHpmYvASsXhpiUFRla0_BZ0Qb5MS",
 };
 
-/* ── Mock fallback data ──────────────────────────────────────── */
-const MOCK_ACTIVE = [
-  {
-    id: "GR-9942",
-    productName: "Daily A2 Fresh Milk Ritual",
-    description: "2 Litres • Delivery expected by 7:30 AM Tomorrow",
-    imgKey: "milk",
-    status: "active",
-    timelineStep: 2,
-    paymentLabel: "Paid via Wallet",
-    qty: 2,
-    startDate: "Oct 1, 2023",
-  },
-  {
-    id: "GR-8812",
-    productName: "Bilona Ghee Sacred Batch",
-    description: "500ml Jar • Hand-churned on Full Moon",
-    imgKey: "ghee",
-    status: "active",
-    timelineStep: 1,
-    amount: 2450,
-    qty: 1,
-    startDate: "Oct 20, 2023",
-  },
-];
-
-const MOCK_HISTORY = [
-  { id: "GR-7210", productName: "A2 Malai Paneer (250g)",    imgKey: "paneer", date: "Oct 24, 2023", status: "delivered", amount: 450 },
-  { id: "GR-6992", productName: "Greek Style Probiotic Curd", imgKey: "curd",   date: "Oct 20, 2023", status: "delivered", amount: 180 },
-  { id: "GR-6541", productName: "Forest Raw Honey Ritual",    imgKey: "honey",  date: "Oct 12, 2023", status: "cancelled", amount: 890 },
-];
-
 /* ── Helpers ─────────────────────────────────────────────────── */
 const TIMELINE_STEPS = [
   { icon: "inventory",      label: "Packed"     },
@@ -192,11 +160,8 @@ function Orders() {
   const { showToast } = useToast();
   const [tab, setTab] = useState("active");
 
-  /* Use real data when present, else mock */
-  const realActive  = orders.filter(o => o.status === "active");
-  const realHistory = orders.filter(o => o.status !== "active");
-  const activeOrders  = realActive.length  > 0 ? realActive  : MOCK_ACTIVE;
-  const historyOrders = realHistory.length > 0 ? realHistory : MOCK_HISTORY;
+  const activeOrders  = orders.filter(o => o.status === "active");
+  const historyOrders = orders.filter(o => o.status !== "active");
 
   const handleReorder = (order) => {
     const name = order.productName ?? "";

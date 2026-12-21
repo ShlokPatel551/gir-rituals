@@ -1,7 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import { useToast } from "../context/ToastContext";
 import "./Bills.css";
 
 /* ── Static chart / mix data ─────────────────────────────────── */
@@ -18,18 +17,6 @@ const RITUAL_MIX = [
   { name: "A2 Gir Milk",   pct: 65 },
   { name: "Vedic Ghee",    pct: 25 },
   { name: "Organic Honey", pct: 10 },
-];
-
-/* Mock fallback data (shown when backend returns nothing) */
-const MOCK_BILLS = [
-  { id: "mock-1", invoiceId: "GR-2024-04", period: "April 2024", status: "unpaid", amount: 3420.00, dueDate: "15 April, 2024",   lineItems: [] },
-  { id: "mock-2", invoiceId: "GR-2024-05", period: "May 2024",   status: "unpaid", amount: 2850.00, dueDate: "15 May, 2024",     lineItems: [] },
-];
-
-const MOCK_STATEMENTS = [
-  { id: "TRX-88291", date: "Apr 12, 2024", type: "Wallet Recharge",          method: "UPI (GPay)",     amount: 5000, credit: true,  month: "Apr 2024" },
-  { id: "TRX-77120", date: "Mar 28, 2024", type: "Bill Payment #GR-2024-03", method: "Ritual Wallet",  amount: 3210, credit: false, month: "Mar 2024" },
-  { id: "TRX-66105", date: "Mar 15, 2024", type: "Vedic Ghee — Subscription",method: "Credit Card",    amount: 1450, credit: false, month: "Mar 2024" },
 ];
 
 /* ── Helpers ─────────────────────────────────────────────────── */
@@ -337,7 +324,7 @@ function generateStatementPdf(entries, month, user) {
 }
 
 /* ── Bill Card ───────────────────────────────────────────────── */
-function BillCard({ bill, onPay, onDownload }) {
+function BillCard({ bill, onDownload }) {
   const [expanded, setExpanded] = useState(false);
   const overdue = isOverdue(bill);
   const paid    = bill.status === "paid";
@@ -399,9 +386,8 @@ function BillCard({ bill, onPay, onDownload }) {
       {/* Action button */}
       {!paid && (
         <Link
-          to={`/payment?amount=${bill.amount}&billId=${bill.id}`}
+          to={`/payment?billId=${encodeURIComponent(bill.id)}`}
           className={`bl-pay-btn ${overdue ? "bl-pay-btn-primary" : "bl-pay-btn-secondary"}`}
-          onClick={() => onPay?.(bill.id)}
         >
           Pay Now
           <span className="material-symbols-outlined" style={{ fontSize: 18 }}>arrow_forward</span>
@@ -413,35 +399,26 @@ function BillCard({ bill, onPay, onDownload }) {
 
 /* ── Main Bills component ────────────────────────────────────── */
 function Bills() {
-  const { bills, statementEntries, payBill, user } = useApp();
-  const { showToast } = useToast();
+  const { bills, statementEntries, user } = useApp();
 
   const [tab,         setTab]         = useState("unpaid");
   const [filterMonth, setFilterMonth] = useState("All");
 
-  /* Use real data if present, else mock */
-  const effectiveBills      = bills.length > 0 ? bills : MOCK_BILLS;
-  const effectiveStatements = statementEntries.length > 0 ? statementEntries : MOCK_STATEMENTS;
-
-  const paid   = effectiveBills.filter(b => b.status === "paid");
-  const unpaid = effectiveBills.filter(b => b.status === "unpaid");
+  const paid   = bills.filter(b => b.status === "paid");
+  const unpaid = bills.filter(b => b.status === "unpaid");
 
   const availableMonths = useMemo(() =>
-    ["All", ...Array.from(new Set(effectiveStatements.map(e => e.month).filter(Boolean)))],
-    [effectiveStatements]
+    ["All", ...Array.from(new Set(statementEntries.map(e => e.month).filter(Boolean)))],
+    [statementEntries]
   );
 
   const filteredStatements = filterMonth === "All"
-    ? effectiveStatements
-    : effectiveStatements.filter(e => e.month === filterMonth);
+    ? statementEntries
+    : statementEntries.filter(e => e.month === filterMonth);
 
   const totalSpent = CHART_MONTHS.reduce((s, m) => s + m.amount, 0);
 
   const handleDownload = (bill) => generateInvoice(bill, user);
-  const handlePayBill  = (id) => {
-    if (payBill) payBill(id);
-    showToast("Redirecting to payment...", "info");
-  };
 
   return (
     <div className="bl-page">
@@ -547,7 +524,7 @@ function Bills() {
           ) : (
             <div className="bl-cards-grid">
               {unpaid.map(b => (
-                <BillCard key={b.id} bill={b} onPay={handlePayBill} onDownload={() => handleDownload(b)} />
+                <BillCard key={b.id} bill={b} onDownload={() => handleDownload(b)} />
               ))}
             </div>
           )}

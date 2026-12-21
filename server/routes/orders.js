@@ -2,6 +2,8 @@ import { Router } from 'express';
 import db from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { notify } from '../lib/notify.js';
+import { priceCart, createCheckout, completeCheckout } from '../lib/checkout.js';
+import { createRazorpayOrder, canSkipPayment, verifyPaymentSignature } from '../lib/razorpay.js';
 
 const router = Router();
 
@@ -10,24 +12,49 @@ router.get('/', requireAuth, (req, res) => {
   res.json(rows.map(o => ({ id: o.id, productName: o.product_name, qty: o.qty, startDate: o.start_date, status: o.status, total: o.total })));
 });
 
-router.post('/', requireAuth, (req, res) => {
-  const { cartItems, productName, qty = 1, total } = req.body;
-  const items = Array.isArray(cartItems) && cartItems.length > 0
-    ? cartItems
-    : [{ productName: productName || 'Order', qty, total: total || 0 }];
+// POST /api/orders/checkout
+// Prices the cart. If nothing is due the orders are created immediately,
+// otherwise returns a Razorpay order to be paid and then confirmed below.
+router.post('/checkout', requireAuth, async (req, res, next) => {
+  try {
+    const cart    = priceCart(req.user.id, req.body.items);
+    const balance = db.prepare('SELECT wallet_balance FROM users WHERE id=?').get(req.user.id)?.wallet_balance ?? 0;
+    const walletApplied = req.body.useWallet === true ? Math.min(Math.max(balance, 0), cart.total) : 0;
+    const amountDue     = Math.round((cart.total - walletApplied) * 100) / 100;
 
-  const created = [];
-  for (const item of items) {
-    const id        = `ORD-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
-    const startDate = new Date().toISOString().slice(0, 10);
-    db.prepare(
-      'INSERT INTO orders (id, user_id, product_name, qty, start_date, status, total) VALUES (?,?,?,?,?,?,?)'
-    ).run(id, req.user.id, item.productName || item.name || 'Order', item.qty || item.quantity || 1, startDate, 'active', item.total || item.amount || 0);
-    created.push({ id, productName: item.productName || item.name, qty: item.qty || item.quantity || 1, total: item.total || item.amount || 0, status: 'active', startDate });
+    if (amountDue === 0 || canSkipPayment()) {
+      const checkoutId = createCheckout(req.user.id, cart, { walletApplied, amountDue });
+      completeCheckout(checkoutId);
+      return res.status(201).json({ checkoutId, completed: true, amountDue });
+    }
+
+    const order = await createRazorpayOrder(amountDue, req.user.id);
+    const checkoutId = createCheckout(req.user.id, cart, { walletApplied, amountDue, razorpayOrderId: order.id });
+    res.status(201).json({
+      checkoutId, completed: false, amountDue,
+      orderId: order.id, amount: order.amount, currency: order.currency, keyId: process.env.RAZORPAY_KEY_ID,
+    });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    next(err);
   }
+});
 
-  notify(req.user.id, 'Order Placed', 'Your order has been placed successfully!', '/orders');
-  res.status(201).json({ success: true, orders: created });
+// POST /api/orders/checkout/:id/confirm — verify the payment, then create the orders
+router.post('/checkout/:id/confirm', requireAuth, (req, res) => {
+  const { razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body;
+  const co = db.prepare('SELECT * FROM checkouts WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
+  if (!co) return res.status(404).json({ error: 'Checkout not found' });
+
+  if (!co.razorpay_order_id || typeof paymentId !== 'string' || typeof signature !== 'string')
+    return res.status(400).json({ error: 'Missing payment fields' });
+
+  // Signed against the Razorpay order stored for this checkout, so another payment can't be reused.
+  if (!verifyPaymentSignature(co.razorpay_order_id, paymentId, signature))
+    return res.status(400).json({ error: 'Payment verification failed' });
+
+  const credited = completeCheckout(co.id, paymentId) === 'credited';
+  res.json({ success: !credited, credited, amount: co.amount_due });
 });
 
 router.put('/:id/cancel', requireAuth, (req, res) => {

@@ -6,6 +6,7 @@ import db from '../db.js';
 import { requireAdmin, requireAdminRole } from '../middleware/auth.js';
 import { JWT_SECRET as SECRET } from '../lib/secret.js';
 import { notify } from '../lib/notify.js';
+import { setSubscriptionStatus } from '../lib/subscriptions.js';
 
 const router = Router();
 
@@ -32,7 +33,7 @@ router.post('/login', (req, res) => {
   if (!u || !bcrypt.compareSync(password, u.password_hash))
     return res.status(401).json({ error: 'Invalid credentials' });
 
-  const adminRole = u.admin_role || 'owner';
+  const adminRole = u.admin_role;
   const token = jwt.sign({ id: u.id, email: u.email, name: `${u.first_name} ${u.last_name}`, isAdmin: true, role: 'admin', adminRole }, SECRET, { expiresIn: '15m' });
 
   const raw  = randomBytes(32).toString('hex');
@@ -229,7 +230,7 @@ router.get('/team', requireAdmin, requireAdminRole('owner'), (req, res) => {
     lastName:   u.last_name,
     email:      u.email,
     phone:      u.phone || '',
-    adminRole:  u.admin_role || 'owner',
+    adminRole:  u.admin_role,
     createdAt:  u.created_at,
   })));
 });
@@ -783,7 +784,7 @@ router.patch('/subscriptions/:id', requireAdmin, (req, res) => {
   `).get(req.params.id);
   if (!sub) return res.status(404).json({ error: 'Subscription not found' });
 
-  db.prepare('UPDATE subscriptions SET status=? WHERE id=?').run(status, sub.id);
+  setSubscriptionStatus(sub.id, status);
 
   const msg = {
     active:    `Your ${sub.product_name} delivery has been resumed.`,

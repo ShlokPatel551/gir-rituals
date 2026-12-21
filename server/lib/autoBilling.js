@@ -1,21 +1,43 @@
 import db from '../db.js';
 import { notify } from './notify.js';
+import { indiaDate } from './dates.js';
 
 function daysInMonth(year, month) {
   return new Date(year, month, 0).getDate(); // month is 1-based
 }
 
 export function previousMonthPeriod() {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() - 1);
-  return d.toISOString().slice(0, 7);
+  const [year, month] = indiaDate().split('-').map(Number);
+  return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
+}
+
+// Subscriptions that ran during a period. Cancelled ones count up to the day they were stopped.
+const BILLABLE = `(s.status IN ('active','paused')
+    OR (s.status='cancelled' AND EXISTS (SELECT 1 FROM subscription_pauses sp WHERE sp.subscription_id=s.id)))`;
+
+// Days to charge for: every day since the start date, except days marked paused or while
+// the subscription was stopped. A day marked delivered is always charged.
+function billableDays(sub, period, totalDays) {
+  const marked = new Map(
+    db.prepare('SELECT date, LOWER(status) AS status FROM deliveries WHERE subscription_id=? AND date LIKE ?')
+      .all(sub.id, `${period}-%`).map(d => [d.date, d.status])
+  );
+  const pauses = db.prepare('SELECT from_date, to_date FROM subscription_pauses WHERE subscription_id=?').all(sub.id);
+
+  let days = 0;
+  for (let d = 1; d <= totalDays; d++) {
+    const date = `${period}-${String(d).padStart(2, '0')}`;
+    if (sub.start_date && date < sub.start_date) continue;
+    const status  = marked.get(date);
+    const stopped = status === 'paused' || pauses.some(p => p.from_date <= date && (!p.to_date || date <= p.to_date));
+    if (status === 'delivered' || !stopped) days++;
+  }
+  return days;
 }
 
 export function generateBillsForPeriod(period, logger) {
   const [year, month] = period.split('-').map(Number);
   const totalDays = daysInMonth(year, month);
-  const firstDay  = `${period}-01`;
   const lastDay   = `${period}-${String(totalDays).padStart(2, '0')}`;
   const label     = new Date(year, month - 1, 1)
     .toLocaleString('en-IN', { month: 'long', year: 'numeric' });
@@ -28,13 +50,12 @@ export function generateBillsForPeriod(period, logger) {
 
   const results = { period, label, created: 0, skipped: 0, errors: [] };
 
-  // All customers with subscriptions that started on or before the last day of the period
   const users = db.prepare(`
     SELECT DISTINCT u.id, u.first_name, u.last_name
     FROM users u
     JOIN subscriptions s ON s.user_id = u.id
     WHERE u.is_admin = 0
-      AND s.status IN ('active', 'paused')
+      AND ${BILLABLE}
       AND (s.start_date IS NULL OR s.start_date <= ?)
   `).all(lastDay);
 
@@ -52,7 +73,7 @@ export function generateBillsForPeriod(period, logger) {
       FROM subscriptions s
       JOIN products p ON p.id = s.product_id
       WHERE s.user_id = ?
-        AND s.status IN ('active', 'paused')
+        AND ${BILLABLE}
         AND (s.start_date IS NULL OR s.start_date <= ?)
     `).all(user.id, lastDay);
 
@@ -60,20 +81,7 @@ export function generateBillsForPeriod(period, logger) {
     let subtotal = 0;
 
     for (const sub of subs) {
-      // Count days the subscription was explicitly paused in this period
-      const { c: pausedDays } = db.prepare(`
-        SELECT COUNT(*) AS c FROM deliveries
-        WHERE subscription_id=? AND date>=? AND date<=?
-          AND LOWER(status)='paused'
-      `).get(sub.id, firstDay, lastDay);
-
-      // If subscription started mid-month, don't charge days before start
-      let preStartDays = 0;
-      if (sub.start_date && sub.start_date > firstDay) {
-        preStartDays = new Date(sub.start_date).getDate() - 1;
-      }
-
-      const activeDays = totalDays - pausedDays - preStartDays;
+      const activeDays = billableDays(sub, period, totalDays);
       if (activeDays <= 0) continue;
 
       const lineAmount = Math.round(activeDays * sub.quantity * sub.price);
@@ -139,30 +147,19 @@ export function generateBillsForPeriod(period, logger) {
   return results;
 }
 
-// Schedules auto-billing to run on the 1st of every month at 00:05
+// Bills the previous month during the first three days of each month (India time).
+// Checks hourly, so a restart or outage on the 1st doesn't skip a month; customers
+// already billed for the period are skipped.
 export function scheduleMonthlyBilling(logger) {
-  function msUntilNext1st() {
-    const now  = new Date();
-    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 5, 0);
-    return Math.max(next.getTime() - now.getTime(), 60_000);
-  }
-
-  function tick() {
-    const now = new Date();
-    if (now.getDate() === 1) {
-      const prev   = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const period = prev.toISOString().slice(0, 7);
-      logger?.info?.({ period }, 'running scheduled auto-billing');
-      try {
-        const result = generateBillsForPeriod(period, logger);
-        logger?.info?.(result, 'scheduled auto-billing done');
-      } catch (err) {
-        logger?.error?.({ err }, 'scheduled auto-billing error');
-      }
+  function check() {
+    if (Number(indiaDate().slice(8)) > 3) return;
+    try {
+      generateBillsForPeriod(previousMonthPeriod(), logger);
+    } catch (err) {
+      logger?.error?.({ err }, 'scheduled auto-billing error');
     }
-    setTimeout(tick, msUntilNext1st());
   }
-
-  setTimeout(tick, msUntilNext1st());
+  check();
+  setInterval(check, 60 * 60 * 1000);
   logger?.info?.('monthly billing scheduler started');
 }

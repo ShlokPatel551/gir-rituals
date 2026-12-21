@@ -2,6 +2,8 @@ import { Router } from 'express';
 import db from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { notify } from '../lib/notify.js';
+import { indiaDate } from '../lib/dates.js';
+import { setSubscriptionStatus } from '../lib/subscriptions.js';
 
 const router = Router();
 
@@ -28,7 +30,7 @@ router.post('/', requireAuth, (req, res) => {
   if (existing) return res.status(409).json({ error: 'Already subscribed to this product' });
 
   const id        = `SUB-${Date.now()}-${req.user.id}`;
-  const startDate = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const startDate = indiaDate(1);
 
   db.prepare(
     'INSERT INTO subscriptions (id, user_id, product_id, quantity, frequency, status, start_date) VALUES (?,?,?,?,?,?,?)'
@@ -48,15 +50,19 @@ router.post('/', requireAuth, (req, res) => {
 
 router.post('/:id/pause', requireAuth, (req, res) => {
   const sub = db.prepare('SELECT s.*,p.name FROM subscriptions s JOIN products p ON s.product_id=p.id WHERE s.id=? AND s.user_id=?').get(req.params.id, req.user.id);
-  db.prepare('UPDATE subscriptions SET status=? WHERE id=? AND user_id=?').run('paused', req.params.id, req.user.id);
-  if (sub) notify(req.user.id, 'Delivery Paused', `Your ${sub.name} delivery has been paused. Resume anytime from your schedule.`, '/schedule');
+  if (!sub) return res.status(404).json({ error: 'Subscription not found' });
+  if (sub.status === 'cancelled') return res.status(409).json({ error: 'This subscription has been cancelled' });
+  setSubscriptionStatus(sub.id, 'paused');
+  notify(req.user.id, 'Delivery Paused', `Your ${sub.name} delivery has been paused. Resume anytime from your schedule.`, '/schedule');
   res.json({ success: true });
 });
 
 router.post('/:id/resume', requireAuth, (req, res) => {
   const sub = db.prepare('SELECT s.*,p.name FROM subscriptions s JOIN products p ON s.product_id=p.id WHERE s.id=? AND s.user_id=?').get(req.params.id, req.user.id);
-  db.prepare('UPDATE subscriptions SET status=? WHERE id=? AND user_id=?').run('active', req.params.id, req.user.id);
-  if (sub) notify(req.user.id, 'Delivery Resumed', `Your ${sub.name} delivery is active again. See you tomorrow morning!`, '/schedule');
+  if (!sub) return res.status(404).json({ error: 'Subscription not found' });
+  if (sub.status === 'cancelled') return res.status(409).json({ error: 'This subscription has been cancelled' });
+  setSubscriptionStatus(sub.id, 'active');
+  notify(req.user.id, 'Delivery Resumed', `Your ${sub.name} delivery is active again. See you tomorrow morning!`, '/schedule');
   res.json({ success: true });
 });
 

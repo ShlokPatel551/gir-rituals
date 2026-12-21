@@ -150,6 +150,10 @@ function AppProvider({ children }) {
     setCart(prev => { const next = prev.map(c => c.productId === productId ? { ...c, quantity: qty } : c); persistCart(next); return next; });
   }, []);
 
+  const setCartDeliveryType = useCallback((productId, deliveryType) => {
+    setCart(prev => { const next = prev.map(c => c.productId === productId ? { ...c, deliveryType } : c); persistCart(next); return next; });
+  }, []);
+
   const removeFromCart = useCallback((productId) => {
     setCart(prev => { const next = prev.filter(c => c.productId !== productId); persistCart(next); return next; });
   }, []);
@@ -173,12 +177,6 @@ function AppProvider({ children }) {
     return sub;
   }, []);
 
-  const createOrder = useCallback(async (cartItems) => {
-    const result = await api.createOrder({ cartItems });
-    setOrders(prev => [...(result.orders || []), ...prev]);
-    return result;
-  }, []);
-
   const markAllNotificationsRead = useCallback(() => {
     api.markAllNotificationsRead().catch(() => {});
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
@@ -187,16 +185,6 @@ function AppProvider({ children }) {
   const markNotificationRead = useCallback((id) => {
     api.markNotificationRead(id).catch(() => {});
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
-  }, []);
-
-  const payBill = useCallback(async (billId) => {
-    try {
-      const { paidDate } = await api.payBill(billId, { method: "UPI" });
-      setBills(prev => prev.map(b => b.id === billId ? { ...b, status: "paid", paidDate, method: "UPI" } : b));
-    } catch (err) {
-      console.error('[App] payBill:', err.message);
-      throw err;
-    }
   }, []);
 
   const cancelOrder = useCallback(async (orderId) => {
@@ -269,17 +257,16 @@ function AppProvider({ children }) {
     addExtra,
     addToCart,
     updateCartQty,
+    setCartDeliveryType,
     removeFromCart,
     toggleFavourite,
     markAllNotificationsRead,
     markNotificationRead,
-    payBill,
     cancelOrder,
     addPaymentMethod,
     removePaymentMethod,
     setDefaultPaymentMethod,
     createRitual,
-    createOrder,
     clearCart,
     cartCount,
     cartTotal,
@@ -287,10 +274,10 @@ function AppProvider({ children }) {
   }), [
     authReady, session, user, products, offers, banners, orders, rituals, cart, favourites, bills,
     notifications, pausedToday, statementEntries, paymentMethods,
-    login, logout, register, togglePause, addExtra, addToCart, updateCartQty,
-    removeFromCart, toggleFavourite, markAllNotificationsRead, markNotificationRead, payBill,
+    login, logout, register, togglePause, addExtra, addToCart, updateCartQty, setCartDeliveryType,
+    removeFromCart, toggleFavourite, markAllNotificationsRead, markNotificationRead,
     cancelOrder, addPaymentMethod, removePaymentMethod,
-    setDefaultPaymentMethod, createRitual, createOrder, clearCart, cartCount, cartTotal, loadUserData,
+    setDefaultPaymentMethod, createRitual, clearCart, cartCount, cartTotal, loadUserData,
   ]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -156,7 +156,7 @@ Creates `server/gir_rituals.db` with demo products, offers, a demo user, subscri
 | Role | Email | Password |
 |------|-------|----------|
 | Customer | `demo@girrituals.com` | `Demo@1234` |
-| Admin | `owner@girrituals.com` | `password123` |
+| Admin | `owner@girrituals.com` | `ADMIN_INITIAL_PASSWORD`, or printed once by `npm run seed` |
 
 ### Run in Development
 
@@ -187,55 +187,16 @@ npm start          # Express serves dist/ + /api/* at one port
 
 ---
 
-## Deployment (Netlify + Render — both free)
+## Deployment (Render)
 
-The frontend deploys to **Netlify** and the backend API deploys to **Render**. Both connect to the same GitHub repo.
+One Render web service serves both the API and the frontend, using `render.yaml`. It needs a **paid plan**: the SQLite database lives on a persistent disk, which the free plan does not support.
 
-### Step 1 — Deploy the API on Render
-
-1. Go to [render.com](https://render.com) → **New** → **Web Service**
-2. Connect your GitHub repo (`gir-rituals`)
-3. Render auto-detects `render.yaml` — confirm the settings:
-   - **Build command:** `npm install`
-   - **Start command:** `npm start`
-4. Add these environment variables:
-
-   | Variable | Value |
-   |----------|-------|
-   | `NODE_VERSION` | `22` |
-   | `JWT_SECRET` | any long random string |
-   | `ALLOWED_ORIGINS` | `https://your-app.netlify.app` *(update after step 2)* |
-
-5. Click **Create Web Service** — Render gives you a URL like `https://gir-rituals-api.onrender.com`
-
-> **Note:** The free tier spins down after 15 min of inactivity. First request after sleep takes ~30 seconds. Upgrade to the $7/month plan for always-on hosting.
-
----
-
-### Step 2 — Deploy the Frontend on Netlify
-
-1. Go to [netlify.com](https://netlify.com) → **Add new site** → **Import an existing project**
-2. Connect GitHub and select this repo — Netlify auto-detects `netlify.toml`
-3. Add these environment variables in **Site configuration → Environment variables**:
-
-   | Variable | Value |
-   |----------|-------|
-   | `VITE_API_URL` | `https://gir-rituals-api.onrender.com` *(your Render URL from step 1)* |
-   | `VITE_GOOGLE_CLIENT_ID` | your Google OAuth client ID |
-
-4. Click **Deploy** — Netlify runs `npm run build` and publishes `dist/`
-
----
-
-### Step 3 — Wire the two services together
-
-1. Copy your Netlify URL (e.g. `https://gir-rituals.netlify.app`)
-2. In your Render service → **Environment** → update `ALLOWED_ORIGINS` to that URL
-3. Trigger a Render redeploy
-
-Both services now talk to each other. Any push to `main` automatically redeploys both.
-
-> **SQLite note:** Render's free tier uses an ephemeral filesystem — the database is reset on each redeploy. The server auto-seeds on startup so the demo data always comes back. For persistent data, upgrade to a Render paid plan (which supports persistent disks) or migrate to a hosted database like [Supabase](https://supabase.com) (free tier).
+1. In Render choose **New → Blueprint** and connect this repo.
+2. Fill in the environment variables it asks for. Required: `ALLOWED_ORIGINS` and `PUBLIC_URL` (your site URL), `ADMIN_INITIAL_PASSWORD`, SMTP or Twilio credentials for OTPs, and the Razorpay keys.
+3. On first start the server creates the database, the starter products and the owner account. Log in at `/admin/login`, then delete `ADMIN_INITIAL_PASSWORD`.
+4. In the Razorpay dashboard turn on automatic payment capture and add a webhook to `https://yourdomain.com/api/webhooks/razorpay` for `payment.captured`, with the same secret as `RAZORPAY_WEBHOOK_SECRET`.
+5. Open `/api/health` and check that `ip` is your own public IP. If not, raise `TRUST_PROXY_HOPS` until it is; otherwise all visitors share one login limit.
+6. In admin Settings, check the GST rates before the first monthly billing run (1st of the month).
 
 ---
 
@@ -259,7 +220,9 @@ All endpoints are prefixed `/api`. Protected routes require `Authorization: Bear
 | GET | `/api/orders` | ✓ | List orders |
 | DELETE | `/api/orders/:id` | ✓ | Cancel an order |
 | GET | `/api/bills` | ✓ | List bills |
-| POST | `/api/bills/:id/pay` | ✓ | Pay a bill |
+| POST | `/api/payments/create-order` | ✓ | Start paying a bill (amount comes from the bill) |
+| POST | `/api/payments/verify` | ✓ | Verify the Razorpay payment and settle the bill |
+| POST | `/api/webhooks/razorpay` | signature | Completes paid orders and bills |
 | GET | `/api/notifications` | ✓ | List notifications |
 | PUT | `/api/notifications/:id/read` | ✓ | Mark a notification as read |
 | PUT | `/api/notifications/read-all` | ✓ | Mark all notifications as read |

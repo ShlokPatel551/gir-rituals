@@ -1,9 +1,8 @@
 import { Fragment, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
+import { cartTotals } from "../lib/cartTotals";
 import "./Checkout.css";
-
-const GST_RATE = 0.05;
 
 const PRODUCT_IMGS = {
   milk:   "https://lh3.googleusercontent.com/aida-public/AB6AXuDUBwAsVrFtBz-ThjfsL4wBtlGs5nkhWQgbrGKAD4I09yAX3lMOPqVJotnKFNC4lR2cC7t6BJ-VhO-BKtcMtISnH6CDjA36vO224abotHkxliKJnqyOoeSmKJA3Jd7-9Zm_7uVAYA1vtjIe6ZBzTpwTi1bgxtOh7lFH2YMxaNHQjknJaxJYUF8FxoDwpmVJ1l60lfkN4R8Ae9o3wulP14SJseRIpXHgkh_15uf00nvdKYMVe9xPORLksOA3uPwRljhPrRDk5kWbBa-K",
@@ -54,22 +53,16 @@ function StepIndicator({ step }) {
 
 function Checkout() {
   const navigate = useNavigate();
-  const { cart, cartTotal, user, products } = useApp();
+  const { cart, user, products } = useApp();
 
   const [step,          setStep]          = useState(1);
   const [paymentMethod, setPaymentMethod] = useState("upi");
 
-  const gst        = Math.round(cartTotal * GST_RATE);
-  const netPayable = cartTotal + gst;
+  const { items, subtotal, gst, total: netPayable, hasRitual } = cartTotals(cart, products);
   const addr       = user?.deliveryAddress ?? {};
 
-  const items = cart.map(c => {
-    const p = products.find(x => x.id === c.productId);
-    return { productId: c.productId, quantity: c.quantity, name: p?.name ?? c.productId, unit: p?.unit ?? "", price: p?.price ?? 0 };
-  });
-
   const handleConfirm = () => {
-    navigate(`/payment?amount=${netPayable}&checkout=1`);
+    navigate("/payment?checkout=1");
   };
 
   return (
@@ -103,20 +96,21 @@ function Checkout() {
                         </div>
                         <div className="chk-item-info">
                           <p className="chk-item-name">{item.name}</p>
-                          <p className="chk-item-sub">{item.quantity} × {item.unit}</p>
+                          <p className="chk-item-sub">{item.quantity} × {item.unit}{item.deliveryType === "ritual" && " · Daily, billed monthly"}</p>
                         </div>
-                        <span className="chk-item-price">₹{(item.price * item.quantity).toLocaleString("en-IN")}</span>
+                        <span className="chk-item-price">₹{(item.price * item.quantity).toLocaleString("en-IN")}{item.deliveryType === "ritual" && "/day"}</span>
                       </div>
                     ))}
                   </div>
                 )}
                 <hr className="chk-divider" />
                 <div className="chk-totals">
-                  <div className="chk-total-row"><span>Subtotal</span><span>₹{cartTotal.toFixed(2)}</span></div>
+                  <div className="chk-total-row"><span>Subtotal</span><span>₹{subtotal.toFixed(2)}</span></div>
                   <div className="chk-total-row"><span>GST (5%)</span><span>₹{gst.toFixed(2)}</span></div>
                   <div className="chk-total-row"><span>Delivery</span><span style={{ color: "#2e7d32", fontWeight: 700 }}>FREE</span></div>
                   <div className="chk-total-row chk-total-grand"><span>Total</span><span>₹{netPayable.toFixed(2)}</span></div>
                 </div>
+                {hasRitual && <p className="chk-item-sub">Daily items are added to your monthly bill, not charged now.</p>}
                 <Link to="/cart" className="chk-edit-link">
                   <span className="material-symbols-outlined" style={{ fontSize: 15 }}>edit</span>
                   Edit cart
@@ -204,7 +198,7 @@ function Checkout() {
             </div>
             <div className="chk-card-body">
               <div className="chk-totals">
-                <div className="chk-total-row"><span>Items ({items.length})</span><span>₹{cartTotal.toFixed(2)}</span></div>
+                <div className="chk-total-row"><span>Items ({items.length})</span><span>₹{subtotal.toFixed(2)}</span></div>
                 <div className="chk-total-row"><span>GST (5%)</span><span>₹{gst.toFixed(2)}</span></div>
                 <div className="chk-total-row"><span>Delivery to</span><span>{addr.city || "—"}</span></div>
                 <div className="chk-total-row"><span>Payment via</span><span>{PAYMENT_METHODS.find(m => m.id === paymentMethod)?.label}</span></div>
@@ -219,7 +213,7 @@ function Checkout() {
           <div className="chk-summary-card">
             <p className="chk-summary-title">Order Total</p>
             <div className="chk-summary-rows">
-              <div className="chk-summary-row"><span>Subtotal</span><span>₹{cartTotal.toFixed(2)}</span></div>
+              <div className="chk-summary-row"><span>Subtotal</span><span>₹{subtotal.toFixed(2)}</span></div>
               <div className="chk-summary-row"><span>GST</span><span>₹{gst.toFixed(2)}</span></div>
             </div>
             <div className="chk-summary-total"><span>Total</span><span>₹{netPayable.toFixed(2)}</span></div>
@@ -228,7 +222,7 @@ function Checkout() {
 
         <div className="chk-actions">
           {step < 4 ? (
-            <button type="button" className="chk-btn-primary" onClick={() => { setStep(s => s + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+            <button type="button" className="chk-btn-primary" disabled={items.length === 0 || (step === 2 && !addr.street)} onClick={() => { setStep(s => s + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
               Continue
               <span className="material-symbols-outlined">arrow_forward</span>
             </button>
