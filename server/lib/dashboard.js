@@ -18,7 +18,7 @@ const income = (from, to) => db.prepare(
 
 function deliveryCounts(from, to) {
   const totals = { delivered: 0, pending: 0, paused: 0 };
-  for (const sub of db.prepare("SELECT id, start_date FROM subscriptions WHERE status IN ('active','paused')").all())
+  for (const sub of db.prepare("SELECT id, start_date, frequency FROM subscriptions WHERE status IN ('active','paused')").all())
     for (const day of subscriptionDays(sub, to.slice(0, 7)))
       if (day.date >= from && day.date <= to) totals[day.status === 'active' ? 'pending' : day.status]++;
   return totals;

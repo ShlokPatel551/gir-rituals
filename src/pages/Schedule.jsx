@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { api } from "../lib/api";
-import { rupees } from "../lib/format";
+import { formatDate, indiaDate, rupees } from "../lib/format";
+import { MAX_DAYS_AHEAD, PLANS, nextDelivery, planOf } from "../lib/plans";
 import "./Schedule.css";
 
 /* ── Images ─────────────────────────────────────────────────── */
@@ -72,6 +73,89 @@ function useSchedule(month) {
   return { data: loading ? null : result.data, error: loading ? "" : result.error, loading, reload };
 }
 
+/* ── Start a delivery ──────────────────────────────────── */
+const canStartOn = (date) => date >= indiaDate(1) && date <= indiaDate(MAX_DAYS_AHEAD);
+
+function AddDelivery({ formRef, subscriptions, ready, startDate, onStartDate, onAdded }) {
+  const { products, createRitual, user } = useApp();
+  const { showToast } = useToast();
+  const [chosen, setChosen] = useState("");
+  const [plan,   setPlan]   = useState("daily");
+  const [qty,    setQty]    = useState(1);
+  const [busy,   setBusy]   = useState(false);
+  const [error,  setError]  = useState("");
+
+  const taken     = new Set(subscriptions.map(s => s.productId));
+  const available = products.filter(p => !taken.has(p.id));
+  const product   = available.find(p => p.id === chosen) ?? available[0];
+  const noAddress = user.clientId && !user.deliveryAddress?.street;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await createRitual(product.id, qty, startDate, plan);
+      const first = nextDelivery(plan, startDate);
+      showToast(`${product.name} starts on ${formatDate(first)}.`);
+      setChosen("");
+      setQty(1);
+      setPlan("daily");
+      onAdded(first);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form ref={formRef} className="sc-card sc-add-card" onSubmit={submit}>
+      <h5 className="sc-add-title">Add a delivery</h5>
+      {!ready ? <p className="sc-add-note">Loading…</p>
+        : !product ? <p className="sc-add-note">All our products are already in your schedule.</p>
+        : noAddress ? <p className="sc-add-note">Please <Link to="/profile/settings">add your delivery address</Link> first.</p>
+        : (
+        <>
+          <label className="sc-add-field">
+            Product
+            <select value={product.id} onChange={e => setChosen(e.target.value)}>
+              {available.map(p => <option key={p.id} value={p.id}>{p.name} ({rupees(p.price)} / {p.unit})</option>)}
+            </select>
+          </label>
+          <label className="sc-add-field">
+            Plan
+            <select value={plan} onChange={e => setPlan(e.target.value)}>
+              {PLANS.map(p => <option key={p.key} value={p.key}>{p.name} ({p.desc.toLowerCase()})</option>)}
+            </select>
+          </label>
+          <div className="sc-add-row">
+            <label className="sc-add-field">
+              Quantity
+              <input type="number" min="1" max="100" step="1" required value={qty}
+                onChange={e => setQty(e.target.value === "" ? "" : Number(e.target.value))} />
+            </label>
+            <label className="sc-add-field">
+              Start day
+              <input type="date" required min={indiaDate(1)} max={indiaDate(MAX_DAYS_AHEAD)} value={startDate}
+                onChange={e => onStartDate(e.target.value)} />
+            </label>
+          </div>
+          <p className="sc-add-note">
+            {startDate && <>First delivery: {formatDate(nextDelivery(plan, startDate))}. </>}
+            {rupees(product.price * (qty || 0))} per delivery before GST, added to your monthly bill. Nothing to pay now, and you can pause anytime.
+          </p>
+          {error && <p className="sc-add-error" role="alert">{error}</p>}
+          <button type="submit" className="sc-btn-primary sc-add-btn" disabled={busy}>
+            {busy ? "Adding…" : "Start delivery"}
+          </button>
+          <p className="sc-add-note">Need something just once? <Link to="/products">Order it from Products</Link>.</p>
+        </>
+      )}
+    </form>
+  );
+}
+
 /* ── Main Schedule ───────────────────────────────────────────── */
 function Schedule() {
   const today = useMemo(indiaToday, []);
@@ -82,6 +166,8 @@ function Schedule() {
   const [viewYear,    setViewYear]    = useState(today.getFullYear());
   const [selectedDay, setSelectedDay] = useState(today.getDate());
   const [saving,      setSaving]      = useState(null);
+  const [startDate,   setStartDate]   = useState(() => indiaDate(1));
+  const addRef = useRef(null);
 
   const { data, error, loading, reload } = useSchedule(monthKey(viewMonth, viewYear));
 
@@ -132,6 +218,22 @@ function Schedule() {
   const selStatus  = dayStatus(entries);
   const selDateStr = new Date(viewYear, viewMonth, selectedDay)
     .toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+  const selectedKey = dateKey(selectedDay, viewMonth, viewYear);
+  const pickDay = (day) => {
+    setSelectedDay(day);
+    const date = dateKey(day, viewMonth, viewYear);
+    if (canStartOn(date)) setStartDate(date);
+  };
+  const showAdded = (date) => {
+    const [y, m, d] = date.split("-").map(Number);
+    setViewYear(y);
+    setViewMonth(m - 1);
+    setSelectedDay(d);
+    setStartDate(indiaDate(1));
+    reload();
+    loadUserData();
+  };
 
   const handleToggle = async (sub) => {
     const pausing = sub.status === "active";
@@ -221,7 +323,7 @@ function Schedule() {
                       isSel   ? "sc-day-selected" : "",
                       isToday ? "sc-day-today"    : "",
                     ].join(" ")}
-                    onClick={() => setSelectedDay(day)}
+                    onClick={() => pickDay(day)}
                   >
                     <span className={`sc-day-num${isSel ? " sc-day-num-sel" : ""}`}>{day}</span>
                     {status && <span className={`sc-dot sc-dot-${status}`} />}
@@ -245,6 +347,13 @@ function Schedule() {
                 <span className="material-symbols-outlined sc-empty-icon">event_busy</span>
                 <p>{loading ? "Loading your schedule…" : error ? `Could not load your schedule: ${error}` : "No delivery scheduled for this day."}</p>
                 {error && <button type="button" className="sc-btn-outline" onClick={reload}>Try again</button>}
+                {!loading && !error && canStartOn(selectedKey) && (
+                  <button type="button" className="sc-btn-outline" onClick={() => {
+                    setStartDate(selectedKey);
+                    addRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    addRef.current?.querySelector("select")?.focus({ preventScroll: true });
+                  }}>Start a delivery from this day</button>
+                )}
               </div>
             ) : (
               <div className="sc-table-wrap">
@@ -292,6 +401,15 @@ function Schedule() {
 
         {/* ── SIDEBAR 4/12 ── */}
         <div className="sc-sidebar">
+
+          <AddDelivery
+            formRef={addRef}
+            subscriptions={subscriptions}
+            ready={!!data}
+            startDate={startDate}
+            onStartDate={setStartDate}
+            onAdded={showAdded}
+          />
 
           {/* Monthly stats */}
           <div className="sc-card sc-stats-card">
@@ -344,7 +462,7 @@ function Schedule() {
               <div key={sub.id} className="sc-ritual-row">
                 <div>
                   <p className="sc-product-name">{sub.productName}</p>
-                  <p className="sc-product-sub">{sub.quantity} × {sub.unit} daily{sub.status === "paused" ? " · Paused" : ""}</p>
+                  <p className="sc-product-sub">{sub.quantity} × {sub.unit} · {planOf(sub.frequency).name}{sub.status === "paused" ? " · Paused" : ""}</p>
                 </div>
                 <button
                   type="button"
@@ -359,7 +477,7 @@ function Schedule() {
             <p className="sc-modified-desc">
               {loading ? "Loading…"
                 : error ? "Unavailable right now."
-                : subscriptions.length === 0 ? "You have no daily deliveries yet."
+                : subscriptions.length === 0 ? "You have no regular deliveries yet."
                 : pausedCount > 0 ? `${pausedCount} paused day${pausedCount > 1 ? "s" : ""} this month.`
                 : "Pausing starts today. Resuming restarts deliveries tomorrow."}
             </p>

@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import { useToast } from "../../context/ToastContext";
 import { whatsappLink } from "../../lib/adminTools";
 import { formatDate, indiaDate, rupees } from "../../lib/format";
+import { planOf } from "../../lib/plans";
 import "./AdminCustomerDetail.css";
 
 const fmt     = (amount) => (amount != null ? rupees(amount) : "—");
@@ -357,7 +358,7 @@ function AdminCustomerDetail() {
                       <span className="cd-sub-status-dot" />{activeSub.status}
                     </span>
                   </div>
-                  <p className="cd-sub-plan-variant">{activeSub.quantity} {activeSub.product_unit || ""} · {activeSub.frequency}</p>
+                  <p className="cd-sub-plan-variant">{activeSub.quantity} {activeSub.product_unit || ""} · {planOf(activeSub.frequency).name}</p>
                 </div>
                 <div className="cd-sub-plan-actions">
                   <button type="button" className="cd-btn-primary" onClick={() => changeSub(activeSub, "paused")}>
@@ -367,7 +368,7 @@ function AdminCustomerDetail() {
               </div>
               <div className="cd-sub-meta-grid">
                 <div className="cd-sub-meta-item"><p className="cd-sub-meta-label">Started</p><p className="cd-sub-meta-val">{fmtDate(activeSub.start_date, { day: "2-digit", month: "short", year: "numeric" })}</p></div>
-                <div className="cd-sub-meta-item"><p className="cd-sub-meta-label">Frequency</p><p className="cd-sub-meta-val">{activeSub.frequency}</p></div>
+                <div className="cd-sub-meta-item"><p className="cd-sub-meta-label">Frequency</p><p className="cd-sub-meta-val">{planOf(activeSub.frequency).name}</p></div>
                 <div className="cd-sub-meta-item"><p className="cd-sub-meta-label">Unit Price</p><p className="cd-sub-meta-val cd-sub-meta-amount">{fmt(activeSub.product_price)}</p></div>
                 <div className="cd-sub-meta-item"><p className="cd-sub-meta-label">Quantity</p><p className="cd-sub-meta-val">{activeSub.quantity} {activeSub.product_unit || ""}</p></div>
               </div>
@@ -384,7 +385,7 @@ function AdminCustomerDetail() {
                     <div className="cd-sub-tl-line" />
                     <div className="cd-sub-tl-content">
                       <p className="cd-sub-tl-date">{fmtDate(s.start_date, { day: "2-digit", month: "short", year: "numeric" })}</p>
-                      <p className="cd-sub-tl-desc">{s.product_name || s.product_id} — {s.quantity} {s.product_unit || ""} / {s.frequency}</p>
+                      <p className="cd-sub-tl-desc">{s.product_name || s.product_id} — {s.quantity} {s.product_unit || ""} / {planOf(s.frequency).name}</p>
                     </div>
                     <span className={`cd-badge ${s.status === "active" ? "cd-badge-delivered" : "cd-badge-paused"}`}>{s.status}</span>
                     {s.status !== "cancelled" && (

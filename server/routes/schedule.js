@@ -34,7 +34,8 @@ router.get('/', requireAuth, (req, res) => {
   res.json({
     month, today, entries,
     subscriptions: subs.filter(s => s.status !== 'cancelled').map(s => ({
-      id: s.id, productName: s.name, unit: s.unit, quantity: s.quantity, status: s.status,
+      id: s.id, productId: s.product_id, productName: s.name, unit: s.unit, quantity: s.quantity, status: s.status,
+      frequency: s.frequency,
     })),
   });
 });

@@ -1,0 +1,27 @@
+.sp-sheet { display: flex; flex-direction: column; gap: 0.9rem; max-height: 90vh; }
+.sp-head { display: flex; align-items: center; justify-content: space-between; }
+.sp-head h3 { margin: 0; color: #7b5233; }
+.sp-close { display: grid; place-items: center; width: 44px; height: 44px; margin: -0.5rem; background: none; border: 0; cursor: pointer; color: #5c4434; }
+.sp-note { margin: 0; font-size: 0.85rem; line-height: 1.5; color: #6b5444; }
+.sp-note a { color: #7b5233; font-weight: 700; }
+.sp-plans { display: flex; flex-direction: column; gap: 0.6rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.sp-legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sp-plan { display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 0.9rem; border: 1.5px solid #d9c6b2; border-radius: 12px; background: #fff; cursor: pointer; }
+.sp-plan-on { border-color: #7b5233; background: #fbf1e6; }
+.sp-plan:focus-within { outline: 2px solid #7b5233; outline-offset: 2px; }
+.sp-plan input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: #7b5233; }
+.sp-plan-text { display: flex; flex-direction: column; flex: 1; min-width: 0; font-size: 0.8rem; color: #6b5444; }
+.sp-plan-text strong { font-size: 0.95rem; color: #2c1a0e; }
+.sp-plan-price { font-size: 0.8rem; font-weight: 700; color: #7b5233; text-align: right; }
+.sp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; align-items: end; }
+.sp-field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; font-size: 0.8rem; font-weight: 600; color: #5c4434; }
+.sp-field input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0.5rem 0.65rem; border: 1px solid #d9c6b2; border-radius: 10px; background: #fff; color: #2c1a0e; font: inherit; font-weight: 500; }
+.sp-error { margin: 0; font-size: 0.85rem; font-weight: 600; color: #b91c1c; }
+.sp-actions { display: flex; gap: 0.75rem; }
+.sp-actions .btn { flex: 1; }
+
+@media (min-width: 640px) {
+  .sp-overlay { align-items: center; }
+  .sp-sheet { border-radius: var(--md-radius-xl); }
+}
+.sp-actions .btn:disabled { opacity: 0.5; cursor: not-allowed; }

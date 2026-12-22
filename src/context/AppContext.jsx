@@ -10,6 +10,16 @@ const EMPTY_USER = {
 
 const AppContext = createContext(null);
 
+// The cart and favourites are kept in the browser, separately for each customer account
+const storageKey = (name, clientId) => `gir_${name}_${clientId}`;
+function readList(name, clientId) {
+  try { return JSON.parse(localStorage.getItem(storageKey(name, clientId)) || '[]'); } catch { return []; }
+}
+
+function clientIdOf(token) {
+  try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).clientId; } catch { return null; }
+}
+
 function AppProvider({ children }) {
   // null = checking, false = logged out, true = logged in
   const [authReady, setAuthReady] = useState(false);
@@ -21,17 +31,24 @@ function AppProvider({ children }) {
   const [banners, setBanners]           = useState([]);
   const [orders, setOrders]             = useState([]);
   const [rituals, setRituals]           = useState([]);
-  const [cart, setCart]                 = useState(() => {
-    try { return JSON.parse(localStorage.getItem('gir_cart') || '[]'); } catch { return []; }
-  });
-  const [favourites, setFavourites]     = useState(() => {
-    try { return JSON.parse(localStorage.getItem("gir_favourites") || "[]"); } catch { return []; }
-  });
+  const [cart, setCart]                 = useState([]);
+  const [favourites, setFavourites]     = useState([]);
   const [bills, setBills]               = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [statementEntries, setStatementEntries] = useState([]);
   const [paymentMethods, setPaymentMethods]     = useState([]);
   const [pausedToday, setPausedToday]           = useState({});
+
+  const accountRef = useRef(null);
+  const openAccount = useCallback((clientId) => {
+    accountRef.current = clientId;
+    setCart(clientId ? readList('cart', clientId) : []);
+    setFavourites(clientId ? readList('favourites', clientId) : []);
+  }, []);
+  const saveList = useCallback((name, list) => {
+    if (!accountRef.current) return;
+    try { localStorage.setItem(storageKey(name, accountRef.current), JSON.stringify(list)); } catch {}
+  }, []);
 
   // Public data — load regardless of auth
   useEffect(() => {
@@ -45,9 +62,13 @@ function AppProvider({ children }) {
   useEffect(() => {
     if (bootRef.current) return;
     bootRef.current = true;
+    // Older versions shared one cart between everyone using this browser
+    localStorage.removeItem('gir_cart');
+    localStorage.removeItem('gir_favourites');
     refreshSession()
       .then((token) => {
         setToken(token);
+        openAccount(clientIdOf(token));
         setSession(true);
       })
       .catch(() => {
@@ -55,7 +76,7 @@ function AppProvider({ children }) {
         setSession(false);
       })
       .finally(() => setAuthReady(true));
-  }, []);
+  }, [openAccount]);
 
   const loadUserData = useCallback(async () => {
     try {
@@ -85,15 +106,17 @@ function AppProvider({ children }) {
 
   const login = useCallback((u, token) => {
     setToken(token);
+    openAccount(u.clientId);
     setSession(true);
     setUser(u);
-  }, []);
+  }, [openAccount]);
 
   const register = useCallback((u, token) => {
     setToken(token);
+    openAccount(u.clientId);
     setSession(true);
     setUser(u);
-  }, []);
+  }, [openAccount]);
 
   const logout = useCallback(async () => {
     try { await api.logout(); } catch {}
@@ -107,7 +130,8 @@ function AppProvider({ children }) {
     setStatementEntries([]);
     setPaymentMethods([]);
     setOrders([]);
-  }, []);
+    openAccount(null);
+  }, [openAccount]);
 
   const togglePause = useCallback(async (ritualId) => {
     setRituals(prev => {
@@ -121,9 +145,7 @@ function AppProvider({ children }) {
     });
   }, []);
 
-  const persistCart = (next) => {
-    try { localStorage.setItem('gir_cart', JSON.stringify(next)); } catch {}
-  };
+  const persistCart = useCallback((next) => saveList('cart', next), [saveList]);
 
   const addToCart = useCallback((productId, qty = 1) => {
     setCart(prev => {
@@ -134,7 +156,7 @@ function AppProvider({ children }) {
       persistCart(next);
       return next;
     });
-  }, []);
+  }, [persistCart]);
 
   const updateCartQty = useCallback((productId, qty) => {
     if (qty <= 0) {
@@ -142,31 +164,31 @@ function AppProvider({ children }) {
       return;
     }
     setCart(prev => { const next = prev.map(c => c.productId === productId ? { ...c, quantity: qty } : c); persistCart(next); return next; });
-  }, []);
+  }, [persistCart]);
 
   const setCartDeliveryType = useCallback((productId, deliveryType) => {
     setCart(prev => { const next = prev.map(c => c.productId === productId ? { ...c, deliveryType } : c); persistCart(next); return next; });
-  }, []);
+  }, [persistCart]);
 
   const removeFromCart = useCallback((productId) => {
     setCart(prev => { const next = prev.filter(c => c.productId !== productId); persistCart(next); return next; });
-  }, []);
+  }, [persistCart]);
 
   const clearCart = useCallback(() => {
     setCart([]);
-    try { localStorage.removeItem('gir_cart'); } catch {}
-  }, []);
+    persistCart([]);
+  }, [persistCart]);
 
   const toggleFavourite = useCallback((productId) => {
     setFavourites(prev => {
       const next = prev.includes(productId) ? prev.filter(id => id !== productId) : [...prev, productId];
-      localStorage.setItem("gir_favourites", JSON.stringify(next));
+      saveList('favourites', next);
       return next;
     });
-  }, []);
+  }, [saveList]);
 
-  const createRitual = useCallback(async (productId, quantity = 1) => {
-    const sub = await api.createRitual({ productId, quantity });
+  const createRitual = useCallback(async (productId, quantity = 1, startDate, frequency) => {
+    const sub = await api.createRitual({ productId, quantity, startDate, frequency });
     setRituals(prev => [...prev, sub]);
     return sub;
   }, []);
