@@ -24,7 +24,8 @@ import scheduleRoutes     from './routes/schedule.js';
 import userRoutes         from './routes/user.js';
 import bannerRoutes       from './routes/banners.js';
 import adminRoutes        from './routes/admin.js';
-import paymentRoutes      from './routes/payments.js';
+import paymentRoutes from './routes/payments.js';
+import supportRoutes from './routes/support.js';
 import webhookRoutes      from './routes/webhooks.js';
 import { startImapPoller } from './lib/comms-imap.js';
 import { scheduleMonthlyBilling } from './lib/autoBilling.js';
@@ -132,6 +133,12 @@ const registerLimiter = rateLimit({
   message: { error: 'Too many registration attempts. Please try again later.' },
 });
 
+const supportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 10,
+  standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Too many messages. Please try again in 15 minutes.' },
+});
+
 // ── API routes ─────────────────────────────────────────────────────
 app.post('/api/auth/login',            loginLimiter);
 app.post('/api/admin/login',           loginLimiter);
@@ -151,8 +158,12 @@ app.use('/api/schedule',      scheduleRoutes);
 app.use('/api/user',          userRoutes);
 app.use('/api/admin',         adminRoutes);
 app.use('/api/payments',      paymentRoutes);
+app.use('/api/support',       supportLimiter, supportRoutes);
 // Webhook routes accept raw bodies (Twilio sends form-encoded)
 app.use('/api/webhooks', express.urlencoded({ extended: false }), webhookRoutes);
+
+// Public settings the website needs (nothing secret)
+app.get('/api/config', (_req, res) => res.json({ googleClientId: process.env.VITE_GOOGLE_CLIENT_ID?.trim() || null }));
 
 app.get('/api/health', (req, res) => res.json({
   status: 'ok',

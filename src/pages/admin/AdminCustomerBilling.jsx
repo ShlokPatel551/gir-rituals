@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../lib/api";
+import { useToast } from "../../context/ToastContext";
+import { downloadCsv, whatsappLink } from "../../lib/adminTools";
 import "./AdminCustomerBilling.css";
 
 const BILL_STATUS = {
@@ -14,7 +16,6 @@ const NAV_TABS = [
   { key: "schedule",      label: "Schedule"      },
   { key: "bills",         label: "Bills"         },
   { key: "orders",        label: "Orders"        },
-  { key: "order-history", label: "Order History" },
   { key: "transactions",  label: "Transactions"  },
 ];
 
@@ -40,11 +41,24 @@ function AdminCustomerBilling() {
   const { id }   = useParams();
   const navigate = useNavigate();
   const [data,     setData]    = useState(null);
-  const [fabOpen,  setFabOpen] = useState(false);
+  const [openBill, setOpenBill] = useState(null);
+  const { showToast } = useToast();
 
-  useEffect(() => {
-    api.adminCustomer(id).then(setData).catch(() => {});
-  }, [id]);
+  const load = useCallback(() => api.adminCustomer(id).then(setData), [id]);
+  useEffect(() => { load().catch(() => {}); }, [load]);
+
+  async function markPaid(bill) {
+    if (!window.confirm(`Have you received ${fmt(bill.amount)} for ${bill.period}? This marks the bill as paid.`)) return;
+    try {
+      await api.adminMarkBillPaid(bill.id);
+      await load();
+      showToast(`${bill.period} bill marked as paid.`);
+    } catch (err) {
+      showToast(err.message || "Could not mark the bill as paid.", "error");
+    }
+  }
+  const remindLink = (bill) => whatsappLink(data?.phone,
+    `Hello ${data?.firstName}, your Gir Rituals bill for ${bill.period} is ${fmt(bill.amount)}${bill.due_date ? `, due ${bill.due_date}` : ""}. Please pay it in the app under My Bills. Thank you!`);
 
   const customerName = data ? `${data.firstName} ${data.lastName}`.trim() : id;
   const rawBills     = data?.bills ?? [];
@@ -81,16 +95,13 @@ function AdminCustomerBilling() {
     product: o.product_name,
     qty:     o.qty != null ? String(o.qty) : "—",
     amount:  fmt(o.total),
-    status:  o.status === "active" ? "unpaid" : "paid",
-    method:  o.status === "active" ? "Pending" : "Settled",
+    id:      o.id,
+    status:  o.status || "—",
   }));
 
   function handleTabClick(key) {
     if (key === "bills") return;
-    if (key === "schedule")      navigate(`/admin/customers/${id}`);
-    if (key === "orders")        navigate(`/admin/customers/${id}/orders`);
-    if (key === "order-history") navigate(`/admin/customers/${id}/orders`);
-    if (key === "transactions")  navigate(`/admin/customers/${id}/transactions`);
+    navigate(`/admin/customers/${id}?tab=${key}`);
   }
 
   return (
@@ -105,10 +116,12 @@ function AdminCustomerBilling() {
           <span className="material-symbols-outlined cb-crumb-sep">chevron_right</span>
           <span className="cb-crumb-current">Billing</span>
         </nav>
-        <button type="button" className="cb-btn-whatsapp">
-          <span className="material-symbols-outlined" style={{ fontSize: 18 }}>chat</span>
-          Send bill on WhatsApp
-        </button>
+        {currentBill && currentBill.status !== "paid" && remindLink(currentBill) && (
+          <a href={remindLink(currentBill)} target="_blank" rel="noreferrer" className="cb-btn-whatsapp" style={{ textDecoration: "none" }}>
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>chat</span>
+            Send bill on WhatsApp
+          </a>
+        )}
       </div>
 
       {/* ── Sub-nav tabs ── */}
@@ -177,10 +190,11 @@ function AdminCustomerBilling() {
                 {bills.length === 0 && (
                   <tr><td colSpan={6} style={{ textAlign: "center", padding: "2rem", opacity: 0.5 }}>No bills yet</td></tr>
                 )}
-                {bills.map((b, i) => {
+                {bills.map(b => {
                   const st = b.billStatus;
                   return (
-                    <tr key={i} className={`cb-bill-row cb-bill-${b.variant}`}>
+                    <Fragment key={b.id}>
+                    <tr className={`cb-bill-row cb-bill-${b.variant}`}>
                       <td>
                         <div className={`cb-month-name${st === "overdue" ? " cb-month-error" : ""}`}>{b.period}</div>
                         {st === "overdue" && <div className="cb-month-note cb-month-note-error">Overdue since {b.due_date}</div>}
@@ -198,23 +212,32 @@ function AdminCustomerBilling() {
                         {b.due_date || "—"}
                       </td>
                       <td className="cb-action-cell">
-                        {st === "unpaid" && (
-                          <div className="cb-action-btns">
-                            <button type="button" className="cb-act-primary">Mark paid</button>
-                            <button type="button" className="cb-act-outline">View</button>
-                          </div>
-                        )}
-                        {st === "overdue" && (
-                          <div className="cb-action-btns">
-                            <button type="button" className="cb-act-error">Remind</button>
-                            <button type="button" className="cb-act-outline">View</button>
-                          </div>
-                        )}
-                        {st === "paid" && (
-                          <button type="button" className="cb-act-outline">View</button>
-                        )}
+                        <div className="cb-action-btns">
+                          {st !== "paid" && (
+                            <button type="button" className="cb-act-primary" onClick={() => markPaid(b)}>Mark paid</button>
+                          )}
+                          {st === "overdue" && remindLink(b) && (
+                            <a href={remindLink(b)} target="_blank" rel="noreferrer" className="cb-act-error" style={{ textDecoration: "none" }}>Remind</a>
+                          )}
+                          <button type="button" className="cb-act-outline" onClick={() => setOpenBill(openBill === b.id ? null : b.id)}>
+                            {openBill === b.id ? "Hide" : "View"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
+                    {openBill === b.id && (
+                      <tr>
+                        <td colSpan={6}>
+                          {(b.items ?? []).length === 0 ? "No item details for this bill." : b.items.map((it, n) => (
+                            <div key={n} style={{ display: "flex", justifyContent: "space-between", gap: "1rem", padding: "0.25rem 0" }}>
+                              <span>{it.description} — {it.qty} × {fmt(it.rate)}</span>
+                              <strong>{fmt(it.amount)}</strong>
+                            </div>
+                          ))}
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -246,9 +269,17 @@ function AdminCustomerBilling() {
         <div className="cb-section-header">
           <div className="cb-section-title-row">
             <span className="material-symbols-outlined cb-section-icon cb-section-icon-secondary">shopping_basket</span>
-            <h3 className="cb-section-title">Individual Items — {thisMonthLabel}</h3>
+            <h3 className="cb-section-title">One-time Orders</h3>
           </div>
-          <button type="button" className="cb-export-btn">
+          <button
+            type="button"
+            className="cb-export-btn"
+            disabled={items.length === 0}
+            onClick={() => downloadCsv(`orders-${data?.clientId ?? id}.csv`, [
+              ["Order ID", "Date", "Product", "Qty", "Amount", "Status"],
+              ...rawOrders.map(o => [o.id, o.created_at, o.product_name, o.qty, o.total, o.status]),
+            ])}
+          >
             <span className="material-symbols-outlined" style={{ fontSize: 18 }}>ios_share</span>
             Export CSV
           </button>
@@ -264,32 +295,22 @@ function AdminCustomerBilling() {
                   <th>Qty</th>
                   <th>Amount</th>
                   <th>Status</th>
-                  <th>Method</th>
                   <th className="cb-th-right">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {items.length === 0 && (
-                  <tr><td colSpan={7} style={{ textAlign: "center", padding: "2rem", opacity: 0.5 }}>No individual items</td></tr>
+                  <tr><td colSpan={6} style={{ textAlign: "center", padding: "2rem", opacity: 0.5 }}>No individual items</td></tr>
                 )}
-                {items.map((item, i) => (
-                  <tr key={i} className={item.status === "unpaid" ? "cb-row-error" : ""}>
+                {items.map(item => (
+                  <tr key={item.id}>
                     <td className="cb-td-bold">{item.date}</td>
                     <td>{item.product}</td>
                     <td>{item.qty}</td>
                     <td>{item.amount}</td>
-                    <td>
-                      <span className={`cb-status-badge ${BILL_STATUS[item.status]?.cls}`}>
-                        {BILL_STATUS[item.status]?.label}
-                      </span>
-                    </td>
-                    <td className={`cb-method-cell${item.status === "unpaid" ? " cb-method-error" : ""}`}>{item.method}</td>
+                    <td><span className="cb-status-badge">{item.status}</span></td>
                     <td className="cb-action-cell">
-                      {item.status === "unpaid" ? (
-                        <button type="button" className="cb-act-primary">Mark Paid</button>
-                      ) : (
-                        <button type="button" className="cb-icon-btn material-symbols-outlined">visibility</button>
-                      )}
+                      <button type="button" className="cb-act-outline" onClick={() => navigate(`/admin/orders/${item.id}`)}>View</button>
                     </td>
                   </tr>
                 ))}
@@ -298,29 +319,6 @@ function AdminCustomerBilling() {
           </div>
         </div>
       </section>
-
-      {/* ── FAB ── */}
-      <div className="cb-fab-wrap">
-        {fabOpen && (
-          <div className="cb-fab-menu">
-            <button type="button" className="cb-fab-item">
-              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>mail</span>
-              Email Statement
-            </button>
-            <button type="button" className="cb-fab-item">
-              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>print</span>
-              Print Invoice
-            </button>
-          </div>
-        )}
-        <button
-          type="button"
-          className={`cb-fab${fabOpen ? " cb-fab-open" : ""}`}
-          onClick={() => setFabOpen(v => !v)}
-        >
-          <span className="material-symbols-outlined" style={{ fontSize: 28 }}>add</span>
-        </button>
-      </div>
 
     </div>
   );

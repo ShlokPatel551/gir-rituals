@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { api } from "../lib/api";
+import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 const CONTACTS = [
   { label: "WhatsApp", icon: "\u{1F4AC}", href: "https://wa.me/919876543210?text=Hello%20Gir%20Rituals" },
@@ -17,24 +19,29 @@ const SUBJECTS = [
 ];
 function Contact() {
   const { showToast } = useToast();
-  const [form, setForm] = useState({ name: "", email: "", subject: SUBJECTS[0], message: "" });
+  const { user } = useApp();
+  const [form, setForm] = useState({ subject: SUBJECTS[0], message: "" });
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name || !form.email || !form.message) {
-      showToast("Please fill in all required fields.", "error");
+    if (!form.message.trim()) {
+      showToast("Please enter a message.", "error");
       return;
     }
     setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
+    try {
+      await api.sendSupportMessage(form.subject, form.message);
       setSubmitted(true);
-      showToast("Message sent! We'll get back to you within 24 hours.");
-    }, 1200);
+      showToast("Message sent!");
+    } catch (err) {
+      showToast(err.message || "Could not send your message.", "error");
+    } finally {
+      setSubmitting(false);
+    }
   };
   return <div>
       <h1 className="page-title">Contact Us</h1>
@@ -69,7 +76,7 @@ function Contact() {
             <div style={{ fontSize: "2.5rem", marginBottom: "0.75rem" }}>✅</div>
             <strong>Message Sent!</strong>
             <p style={{ color: "var(--text-muted)", marginTop: "0.5rem", fontSize: "0.9rem" }}>
-              Our team will respond within 24 hours. Thank you!
+              Our reply will appear in your notifications. Thank you!
             </p>
             <button
     type="button"
@@ -77,38 +84,15 @@ function Contact() {
     style={{ marginTop: "1rem" }}
     onClick={() => {
       setSubmitted(false);
-      setForm({ name: "", email: "", subject: SUBJECTS[0], message: "" });
+      setForm({ subject: SUBJECTS[0], message: "" });
     }}
   >
               Send Another
             </button>
           </div> : <form onSubmit={handleSubmit}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label htmlFor="name">Name *</label>
-                <input
-    id="name"
-    name="name"
-    type="text"
-    placeholder="Your name"
-    value={form.name}
-    onChange={handleChange}
-    required
-  />
-              </div>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label htmlFor="email">Email *</label>
-                <input
-    id="email"
-    name="email"
-    type="email"
-    placeholder="you@email.com"
-    value={form.email}
-    onChange={handleChange}
-    required
-  />
-              </div>
-            </div>
+            <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
+              Sending as {user.firstName} {user.lastName} ({user.email})
+            </p>
             <div className="form-group" style={{ marginTop: "0.75rem" }}>
               <label htmlFor="subject">Subject</label>
               <select id="subject" name="subject" value={form.subject} onChange={handleChange}>
@@ -121,6 +105,7 @@ function Contact() {
     id="message"
     name="message"
     rows={5}
+    maxLength={1900}
     placeholder="Describe your issue or question in detail..."
     value={form.message}
     onChange={handleChange}

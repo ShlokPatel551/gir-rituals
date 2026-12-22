@@ -27,6 +27,28 @@ const ALL_NAV = [
   { path: "/admin/team",       label: "Team",       icon: "manage_accounts",              roles: ["owner"] },
 ];
 
+// Pages opened from other pages, so they are not in the menu
+const EXTRA_PATHS = [
+  { path: "/admin/stock-history",  roles: ["owner","manager"] },
+  { path: "/admin/leftover-stock", roles: ["owner","manager"] },
+  { path: "/admin/stock",          roles: ["owner","manager"] },
+  { path: "/admin/low-stock",      roles: ["owner","manager"] },
+  { path: "/admin/out-of-stock",   roles: ["owner","manager"] },
+];
+
+// Screens that still show example data
+const SAMPLE_PAGES = [
+  "/admin/orders/new", "/admin/customers/new", "/admin/production", "/admin/production-log",
+  "/admin/stock-history", "/admin/leftover-stock", "/admin/finance", "/admin/analytics",
+  "/admin/notifications", "/admin/refunds",
+];
+function sampleNotice(pathname) {
+  if (pathname === "/admin") return "Some figures and alerts on this dashboard are examples, not your real data.";
+  if (SAMPLE_PAGES.some(p => pathname === p || pathname.startsWith(`${p}/`)))
+    return "This screen shows example data. It is not connected yet, so nothing you do here is saved.";
+  return null;
+}
+
 function SidebarContent({ onNavClick, onLogout, adminRole }) {
   const nav = ALL_NAV.filter(item => item.roles.includes(adminRole));
   return (
@@ -60,9 +82,9 @@ function SidebarContent({ onNavClick, onLogout, adminRole }) {
 
       <div className="admin-sidebar-bottom">
         <button type="button" className="admin-support-btn" onClick={onLogout}>
-          Support Center
+          Sign out
         </button>
-        <Link to="/login" className="admin-back-link" onClick={onNavClick}>← Customer app</Link>
+        <Link to="/" className="admin-back-link" onClick={onNavClick}>← Customer app</Link>
       </div>
     </>
   );
@@ -88,7 +110,7 @@ function AdminLayout() {
   const adminInitials = adminName.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
 
   // Check if current route is accessible to this role
-  const allowedPaths = ALL_NAV.filter(n => n.roles.includes(adminRole)).map(n => n.path);
+  const allowedPaths = [...ALL_NAV, ...EXTRA_PATHS].filter(n => n.roles.includes(adminRole)).map(n => n.path);
   const currentBase  = "/" + location.pathname.split("/").slice(1, 3).join("/");
   const routeAllowed = allowedPaths.some(p => p === "/admin" ? location.pathname === "/admin" : location.pathname.startsWith(p));
 
@@ -106,8 +128,8 @@ function AdminLayout() {
     setNotifOpen(false);
     navigate(link);
   }
-  const handleLogout = () => {
-    logoutAdmin();
+  const handleLogout = async () => {
+    await logoutAdmin(); // the login page sends you back in while the session still exists
     navigate("/admin/login");
   };
 
@@ -275,10 +297,6 @@ function AdminLayout() {
             )}
           </div>
 
-          <button type="button" className="admin-icon-btn admin-help-btn" aria-label="Help">
-            <span className="material-symbols-outlined">help_outline</span>
-          </button>
-
           {/* User pill */}
           <div className="admin-user-menu-wrap" ref={userMenuRef}>
             <button
@@ -338,7 +356,7 @@ function AdminLayout() {
                   <button
                     type="button"
                     className="admin-user-dd-logout"
-                    onClick={() => { logoutAdmin(); navigate("/admin/login"); }}
+                    onClick={handleLogout}
                   >
                     <span className="material-symbols-outlined">logout</span>
                     Sign out
@@ -353,6 +371,11 @@ function AdminLayout() {
       {/* ── Scrollable main content ── */}
       <main className="admin-main">
         <div className="admin-content-inner">
+          {routeAllowed && sampleNotice(location.pathname) && (
+            <p role="note" style={{ margin: "0 0 1rem", padding: "0.75rem 1rem", borderRadius: 8, border: "1px solid #fcd34d", background: "#fffbeb", color: "#92400e", fontWeight: 600 }}>
+              {sampleNotice(location.pathname)}
+            </p>
+          )}
           {routeAllowed ? <Outlet /> : (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: 320, textAlign: "center", color: "#6b7280" }}>
               <span className="material-symbols-outlined" style={{ fontSize: 56, color: "#d1d5db", marginBottom: "1rem" }}>lock</span>

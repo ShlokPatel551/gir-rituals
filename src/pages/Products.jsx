@@ -269,7 +269,7 @@ function Products() {
                   We deliver our milk within hours of milking, ensuring every drop retains
                   its life force and nutritional integrity.
                 </p>
-                <Link to="/schedule" className="pr-bento-cta">Start Your Ritual</Link>
+                <button type="button" className="pr-bento-cta" style={{ border: "none", cursor: "pointer" }} onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>Choose a Product</button>
               </div>
               <div className="pr-bento-watermark" aria-hidden="true">
                 <span className="material-symbols-outlined">water_drop</span>

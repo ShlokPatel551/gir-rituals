@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
+import { downloadCsv } from "../../lib/adminTools";
 import "./AdminCustomers.css";
 
 const PAGE_SIZE = 10;
@@ -97,6 +98,12 @@ function AdminCustomers() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated  = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  function exportCsv() {
+    downloadCsv("customers.csv", [
+      ["Client ID", "Name", "Email", "Phone", "City", "State", "Joined", "Type", "Status"],
+      ...filtered.map(c => [c.clientId, c.name, c.email, c.phone, c.city, c.state, c.joined, c.type, c.status]),
+    ]);
+  }
   function changeTab(key) { setTab(key); setPage(1); }
   function changePage(p)  { setPage(Math.max(1, Math.min(p, totalPages))); }
 
@@ -164,7 +171,7 @@ function AdminCustomers() {
           <p className="cust-page-sub">Manage your artisanal community and subscriptions</p>
         </div>
         <div className="cust-header-actions">
-          <button type="button" className="cust-btn-outline">
+          <button type="button" className="cust-btn-outline" disabled={filtered.length === 0} onClick={exportCsv}>
             <span className="material-symbols-outlined">download</span>
             Export CSV
           </button>

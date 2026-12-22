@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useGoogleLogin } from "@react-oauth/google";
+import { useGoogleLogin, useGoogleOAuth } from "@react-oauth/google";
 import { api } from "../lib/api";
-import { handleGoogleUser, googleEnabled } from "../lib/googleAuth";
+import { handleGoogleUser, NO_CLIENT_ID } from "../lib/googleAuth";
 import { useApp } from "../context/AppContext";
 import "./Login.css";
 
@@ -46,6 +46,7 @@ const AppleSvg = () => (
 function GoogleLoginBtn({ onError, onStart, onFinish, disabled }) {
   const { login } = useApp();
   const navigate = useNavigate();
+  const { clientId } = useGoogleOAuth();
   const googleLogin = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
       onStart();
@@ -61,12 +62,12 @@ function GoogleLoginBtn({ onError, onStart, onFinish, disabled }) {
     onError: () => { onError("Google sign-in was cancelled or blocked."); onFinish(); },
   });
 
-  if (!googleEnabled) {
+  if (clientId === NO_CLIENT_ID) {
     return (
       <button
         type="button"
         className="lr-social-btn"
-        onClick={() => onError("Add VITE_GOOGLE_CLIENT_ID to .env to enable Google login.")}
+        onClick={() => onError("Google login isn't available yet. Please use your email and password.")}
         disabled={disabled}
       >
         <GoogleSvg /> Google
@@ -92,7 +93,7 @@ function AppleLoginBtn({ onError, onStart, onFinish, disabled }) {
 
   async function handleApple() {
     if (!appleEnabled) {
-      onError("Add VITE_APPLE_CLIENT_ID to .env to enable Apple login.");
+      onError("Apple login isn't available yet. Please use your email and password.");
       return;
     }
     onError("");

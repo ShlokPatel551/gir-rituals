@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import "./Notifications.css";
@@ -64,13 +64,18 @@ function toNormalized(n) {
 }
 
 /* ── Notification Card ───────────────────────────────────────── */
-function NotifCard({ notif, onRead, showToast }) {
+function NotifCard({ notif, onRead }) {
+  const navigate = useNavigate();
   const cfg = TYPE_CONFIG[notif.type] ?? TYPE_CONFIG.info;
 
   return (
     <div
       className={`nt-card ${notif.read ? "nt-card-read" : "nt-card-unread"}`}
-      onClick={() => { if (!notif.read) onRead(notif.id); }}
+      style={notif.link ? { cursor: "pointer" } : undefined}
+      onClick={() => {
+        if (!notif.read) onRead(notif.id);
+        if (notif.link?.startsWith("/")) navigate(notif.link);
+      }}
     >
       {/* Icon */}
       <div className="nt-card-icon" style={{ background: cfg.bg }}>
@@ -95,21 +100,6 @@ function NotifCard({ notif, onRead, showToast }) {
           />
         )}
 
-        {notif.actions?.length > 0 && (
-          <div className="nt-card-actions">
-            {notif.actions.map((a, i) =>
-              a.to
-                ? <Link key={i} to={a.to} className="nt-action-primary" onClick={e => e.stopPropagation()}>{a.label}</Link>
-                : <button key={i} type="button" className="nt-action-secondary" onClick={e => { e.stopPropagation(); showToast(a.toast ?? a.label, "info"); }}>{a.label}</button>
-            )}
-          </div>
-        )}
-
-        {notif.cta && (
-          <Link to={notif.cta.to} className="nt-card-cta" onClick={e => e.stopPropagation()}>
-            {notif.cta.label}
-          </Link>
-        )}
       </div>
 
       {!notif.read && <div className="nt-unread-dot" />}
@@ -118,7 +108,7 @@ function NotifCard({ notif, onRead, showToast }) {
 }
 
 /* ── Timeline Section ────────────────────────────────────────── */
-function TimelineSection({ icon, label, items, onRead, showToast }) {
+function TimelineSection({ icon, label, items, onRead }) {
   if (items.length === 0) return null;
   return (
     <div className="nt-section">
@@ -128,7 +118,7 @@ function TimelineSection({ icon, label, items, onRead, showToast }) {
       <p className="nt-section-label">{label}</p>
       <div className="nt-cards">
         {items.map(n => (
-          <NotifCard key={n.id} notif={n} onRead={onRead} showToast={showToast} />
+          <NotifCard key={n.id} notif={n} onRead={onRead} />
         ))}
       </div>
     </div>
@@ -187,13 +177,6 @@ function Notifications() {
               Mark all as read
             </button>
           )}
-          <button
-            type="button"
-            className="nt-btn-ghost"
-            onClick={() => showToast("Notification settings coming soon.", "info")}
-          >
-            Settings
-          </button>
         </div>
       </div>
 
@@ -218,21 +201,18 @@ function Notifications() {
           label="Today"
           items={todayItems}
           onRead={handleMarkRead}
-          showToast={showToast}
         />
         <TimelineSection
           icon="history"
           label="Earlier this Week"
           items={weekItems}
           onRead={handleMarkRead}
-          showToast={showToast}
         />
         <TimelineSection
           icon="calendar_month"
           label="Older"
           items={olderItems}
           onRead={handleMarkRead}
-          showToast={showToast}
         />
 
         {filtered.length === 0 && (
@@ -241,18 +221,6 @@ function Notifications() {
             <p>No notifications in this category.</p>
           </div>
         )}
-      </div>
-
-      {/* ══ LOAD MORE ══ */}
-      <div className="nt-load-more-wrap">
-        <button
-          type="button"
-          className="nt-load-more"
-          onClick={() => showToast("No older notifications.", "info")}
-        >
-          Load previous notifications
-          <span className="material-symbols-outlined">expand_more</span>
-        </button>
       </div>
 
     </div>

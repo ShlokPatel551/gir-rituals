@@ -15,9 +15,8 @@ const ORDER_IMGS = {
 
 /* ── Helpers ─────────────────────────────────────────────────── */
 const TIMELINE_STEPS = [
-  { icon: "inventory",      label: "Packed"     },
-  { icon: "local_shipping", label: "Dispatched" },
-  { icon: "home_pin",       label: "Delivered"  },
+  { icon: "receipt_long", label: "Order placed" },
+  { icon: "home_pin",     label: "Delivered"    },
 ];
 
 function imgKeyFromName(name = "") {
@@ -30,7 +29,7 @@ function imgKeyFromName(name = "") {
 }
 
 function statusLabel(status) {
-  if (status === "active")    return "In Transit";
+  if (status === "active")    return "Confirmed";
   if (status === "processing") return "Processing";
   if (status === "delivered") return "Delivered";
   if (status === "cancelled") return "Cancelled";
@@ -75,9 +74,8 @@ function OrderTimeline({ stepsComplete }) {
 
 /* ── Active Order Card ───────────────────────────────────────── */
 function ActiveOrderCard({ order }) {
-  const { showToast } = useToast();
   const img  = ORDER_IMGS[order.imgKey ?? imgKeyFromName(order.productName)];
-  const step = order.timelineStep ?? (order.status === "active" ? 2 : 1);
+  const step = 1;
   const hasTimeline = order.status === "active" || order.status === "in-transit" || order.status === "processing";
   const statusText  = statusLabel(order.status);
   const badgeClass  = statusBadgeClass(order.status);
@@ -102,25 +100,13 @@ function ActiveOrderCard({ order }) {
             </div>
             <h3 className="or-card-title">{order.productName}</h3>
             <p className="or-card-desc">
-              {order.description ?? `${order.qty} unit(s) • Started ${order.startDate}`}
+              {order.description ?? `${order.qty} unit(s) • Ordered ${order.startDate}`}
             </p>
           </div>
         </div>
         <div className="or-card-right">
-          {order.paymentLabel ? (
-            <>
-              <p className="or-card-right-label">Payment Status</p>
-              <div className="or-card-paid">
-                <span className="material-symbols-outlined" style={{ fontSize: 18, fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                {order.paymentLabel}
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="or-card-right-label">Total Amount</p>
-              <p className="or-card-amount">₹{Number(order.amount ?? 0).toLocaleString("en-IN")}</p>
-            </>
-          )}
+          <p className="or-card-right-label">Total Amount</p>
+          <p className="or-card-amount">₹{Number(order.total ?? 0).toLocaleString("en-IN")}</p>
         </div>
       </div>
 
@@ -130,20 +116,7 @@ function ActiveOrderCard({ order }) {
       {/* Action bar */}
       <div className="or-card-actions">
         <div className="or-card-btns">
-          <button
-            type="button"
-            className="or-btn-outline"
-            onClick={() => showToast("Live tracking coming soon.", "info")}
-          >
-            Track Live
-          </button>
-          <button
-            type="button"
-            className="or-btn-ghost"
-            onClick={() => showToast("Order modification requires backend.", "info")}
-          >
-            Modify Order
-          </button>
+          <Link to={`/orders/${order.id}`} className="or-btn-outline" style={{ textDecoration: "none" }}>View Details</Link>
         </div>
         <Link to="/contact" className="or-support-link">
           <span className="material-symbols-outlined" style={{ fontSize: 20 }}>support_agent</span>
@@ -156,7 +129,7 @@ function ActiveOrderCard({ order }) {
 
 /* ── Main Orders component ───────────────────────────────────── */
 function Orders() {
-  const { orders, addToCart, cancelOrder, products } = useApp();
+  const { orders, addToCart, products } = useApp();
   const { showToast } = useToast();
   const [tab, setTab] = useState("active");
 
@@ -166,13 +139,9 @@ function Orders() {
   const handleReorder = (order) => {
     const name = order.productName ?? "";
     const product = products.find(p => p.name === name || p.id === imgKeyFromName(name));
-    if (product) addToCart(product.id);
+    if (!product) { showToast(`${name} is no longer available.`, "error"); return; }
+    addToCart(product.id);
     showToast(`${name} added to cart!`);
-  };
-
-  const handleCancel = async (order) => {
-    if (cancelOrder) await cancelOrder(order.id);
-    showToast(`Order #${order.id} cancelled.`, "info");
   };
 
   return (
@@ -253,7 +222,7 @@ function Orders() {
                       return (
                         <tr key={order.id ?? i} className="or-tr">
                           <td className="or-td">
-                            <span className="or-history-id">#{order.id}</span>
+                            <Link to={`/orders/${order.id}`} className="or-history-id">#{order.id}</Link>
                           </td>
                           <td className="or-td">
                             <div className="or-history-product">
@@ -281,26 +250,21 @@ function Orders() {
                             </span>
                           </td>
                           <td className="or-td or-td-bold">
-                            ₹{Number(order.amount ?? 0).toLocaleString("en-IN")}
+                            ₹{Number(order.total ?? 0).toLocaleString("en-IN")}
                           </td>
                           <td className="or-td or-td-right">
                             {isCancelled ? (
-                              <button
-                                type="button"
-                                className="or-action-icon"
-                                title="View details"
-                                onClick={() => showToast("Cancellation details available soon.", "info")}
-                              >
+                              <Link to={`/orders/${order.id}`} className="or-action-icon" title="View details">
                                 <span className="material-symbols-outlined">info</span>
-                              </button>
+                              </Link>
                             ) : (
                               <button
                                 type="button"
                                 className="or-action-icon"
-                                title="Receipt / Reorder"
+                                title="Order again"
                                 onClick={() => handleReorder(order)}
                               >
-                                <span className="material-symbols-outlined">receipt</span>
+                                <span className="material-symbols-outlined">refresh</span>
                               </button>
                             )}
                           </td>
@@ -346,11 +310,12 @@ function OrderDetail() {
 
   const imgKey = imgKeyFromName(order.productName);
   const img    = ORDER_IMGS[imgKey];
-  const step   = order.status === "active" ? 2 : order.status === "delivered" || order.status === "completed" ? 3 : 1;
+  const step   = order.status === "delivered" || order.status === "completed" ? 2 : 1;
 
   const handleReorder = () => {
     const product = products.find(p => p.name === order.productName || p.id === imgKey);
-    if (product) addToCart(product.id);
+    if (!product) { showToast(`${order.productName} is no longer available.`, "error"); return; }
+    addToCart(product.id);
     showToast(`${order.productName} added to cart!`);
   };
 
@@ -375,46 +340,25 @@ function OrderDetail() {
             </div>
             <div>
               <h3 className="or-card-title">{order.productName}</h3>
-              <p className="or-card-desc">{order.qty} unit(s) • Started {order.startDate}</p>
+              <p className="or-card-desc">{order.qty} unit(s) • Ordered {order.startDate}</p>
             </div>
           </div>
         </div>
-        <OrderTimeline stepsComplete={step} />
+        {order.status !== "cancelled" && <OrderTimeline stepsComplete={step} />}
       </div>
 
       {/* Stats */}
       <div className="or-detail-stats">
         {[
-          { label: "Total Delivered", value: "22 days" },
-          { label: "Days Paused",     value: "2 days"  },
-          { label: "Total Billed",    value: "₹2,100"  },
+          { label: "Quantity",    value: order.qty },
+          { label: "Ordered on",  value: order.startDate },
+          { label: "Order total", value: `₹${Number(order.total ?? 0).toLocaleString("en-IN")}` },
         ].map(s => (
           <div key={s.label} className="or-stat-box">
             <span className="or-stat-lbl">{s.label}</span>
             <span className="or-stat-val">{s.value}</span>
           </div>
         ))}
-      </div>
-
-      {/* Timeline events */}
-      <div className="or-glass-card" style={{ marginTop: "1.5rem" }}>
-        <h4 className="or-detail-section-title">Timeline</h4>
-        <div className="or-event-list">
-          <div className="or-event">
-            <span className="or-event-dot" />
-            <div>
-              <p className="or-event-label">Subscription started</p>
-              <p className="or-event-date">{order.startDate}</p>
-            </div>
-          </div>
-          <div className="or-event">
-            <span className="or-event-dot" />
-            <div>
-              <p className="or-event-label">Payment received</p>
-              <p className="or-event-date">Apr 28, 2024</p>
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* Actions */}

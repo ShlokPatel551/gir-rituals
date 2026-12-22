@@ -339,7 +339,7 @@
 }
 
 .bil-insights-dark {
-  background: var(--admin-primary-container, #5A3B22);
+  background: #5A3B22;
   border-radius: 20px;
   padding: 2rem;
   position: relative;

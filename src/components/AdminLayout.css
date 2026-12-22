@@ -98,7 +98,7 @@
 
 .admin-nav-link.active {
   background: var(--admin-primary-container);
-  color: var(--admin-primary-fixed);
+  color: var(--admin-on-primary-container);
   transform: scale(0.97);
 }
 
@@ -132,6 +132,7 @@
 
 .admin-support-btn:hover {
   background: var(--admin-primary-container);
+  color: var(--admin-on-primary-container);
 }
 
 .admin-back-link {
@@ -673,6 +674,7 @@
   margin-left: 280px;
   padding-top: 80px;
   flex: 1;
+  min-width: 0; /* let wide tables scroll inside the page instead of widening it */
   min-height: 100vh;
   background: var(--admin-background);
 }

@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
@@ -56,8 +56,11 @@ function Offers() {
   const [filter, setFilter] = useState("all");
   const [copiedRef, setCopiedRef] = useState(false);
 
-  const heroTarget = useRef(Date.now() + 4 * 86_400_000 + 12 * 3_600_000).current;
-  const heroCountdown = useCountdown(heroTarget);
+  // The banner shows the current offer that ends soonest
+  const hero = offers
+    .filter(o => !o.upcoming && new Date(o.validUntil) > new Date())
+    .sort((a, b) => new Date(a.validUntil) - new Date(b.validUntil))[0];
+  const heroCountdown = useCountdown(hero ? new Date(hero.validUntil).getTime() : 0);
 
   const handleCopy = (code, e) => {
     e.preventDefault();
@@ -82,7 +85,7 @@ function Offers() {
     <div className="of-page">
 
       {/* ══ SEASONAL HERO BANNER ══ */}
-      <section className="of-hero-section">
+      {hero && <section className="of-hero-section">
         <div className="of-hero">
           <div
             className="of-hero-bg"
@@ -90,14 +93,11 @@ function Offers() {
           />
           <div className="of-hero-grad" />
           <div className="of-hero-content">
-            <span className="of-eyebrow">SEASONAL RITUAL</span>
-            <h2 className="of-hero-title">The Festival of Purity</h2>
-            <p className="of-hero-desc">
-              Elevate your daily offerings with 25% off on our limited batch Shravan Special Ghee.
-              Sourced from grass-fed Gir cows during the monsoon dawn.
-            </p>
+            <span className="of-eyebrow">CURRENT OFFER</span>
+            <h2 className="of-hero-title">{hero.title}</h2>
+            <p className="of-hero-desc">{hero.description}</p>
             <div className="of-hero-actions">
-              <button type="button" className="of-claim-btn">Claim Offer</button>
+              <Link to={`/offers/${hero.id}`} className="of-claim-btn" style={{ textDecoration: "none" }}>View Offer</Link>
               <div className="of-hero-timer">
                 <span className="material-symbols-outlined">timer</span>
                 <span className="of-timer-text">{heroCountdown}</span>
@@ -105,7 +105,7 @@ function Offers() {
             </div>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* ══ SACRED SAVINGS GRID ══ */}
       <section className="of-grid-section">
@@ -240,10 +240,6 @@ function Offers() {
           </div>
           <div className="of-rewards-footer">
             <span className="of-rewards-pts">350 points to GOLD</span>
-            <Link to="/bills" className="of-rewards-link">
-              View Benefits
-              <span className="material-symbols-outlined">arrow_right_alt</span>
-            </Link>
           </div>
         </div>
 

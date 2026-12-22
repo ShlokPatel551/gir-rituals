@@ -234,7 +234,7 @@ router.post('/otp/verify', (req, res) => {
 router.post('/google', async (req, res) => {
   const { accessToken } = req.body;
   if (typeof accessToken !== 'string' || !accessToken) return res.status(400).json({ error: 'Access token required' });
-  const googleClientId = process.env.VITE_GOOGLE_CLIENT_ID;
+  const googleClientId = process.env.VITE_GOOGLE_CLIENT_ID?.trim();
   if (!googleClientId) return res.status(503).json({ error: 'Google sign-in is not configured' });
 
   let info;

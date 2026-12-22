@@ -1,8 +1,9 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { AppProvider } from "./context/AppContext";
 import { ToastProvider } from "./context/ToastContext";
-import { GOOGLE_CLIENT_ID } from "./lib/googleAuth";
+import { BUILT_IN_CLIENT_ID, NO_CLIENT_ID, loadGoogleClientId } from "./lib/googleAuth";
+import { useEffect, useState } from "react";
 import { AdminLayout } from "./components/AdminLayout";
 import { Layout } from "./components/Layout";
 import { ProtectedAdminRoute } from "./components/ProtectedAdminRoute";
@@ -15,17 +16,9 @@ import { AdminOffers } from "./pages/admin/AdminOffers";
 import { AdminCreateOffer } from "./pages/admin/AdminCreateOffer";
 import { AdminCustomerDetail } from "./pages/admin/AdminCustomerDetail";
 import { AdminCustomerBilling } from "./pages/admin/AdminCustomerBilling";
-import { AdminCustomerOrders } from "./pages/admin/AdminCustomerOrders";
-import { AdminCustomerTransactions } from "./pages/admin/AdminCustomerTransactions";
-import { AdminCustomerActiveOrders } from "./pages/admin/AdminCustomerActiveOrders";
-import { AdminStockInventory } from "./pages/admin/AdminStockInventory";
-import { AdminLowStock } from "./pages/admin/AdminLowStock";
-import { AdminOutOfStock } from "./pages/admin/AdminOutOfStock";
 import { AdminAddOrder } from "./pages/admin/AdminAddOrder";
 import { AdminOrderDetail } from "./pages/admin/AdminOrderDetail";
-import { AdminEditOrder } from "./pages/admin/AdminEditOrder";
-import { AdminAddProduct } from "./pages/admin/AdminAddProduct";
-import { AdminEditProduct } from "./pages/admin/AdminEditProduct";
+import { AdminProductForm } from "./pages/admin/AdminProductForm";
 import { AdminViewProduct } from "./pages/admin/AdminViewProduct";
 import { AdminAddCustomer } from "./pages/admin/AdminAddCustomer";
 import { AdminCustomers } from "./pages/admin/AdminCustomers";
@@ -68,6 +61,15 @@ import { Notifications } from "./pages/Notifications";
 import { Favourites } from "./pages/Favourites";
 import { Flow } from "./pages/Flow";
 import { Dashboard } from "./pages/Dashboard";
+// Old addresses of screens that are now tabs or filters on another page
+function ToCustomerTab({ tab }) {
+  const { id } = useParams();
+  return <Navigate to={`/admin/customers/${id}?tab=${tab}`} replace />;
+}
+function ToOrder() {
+  const { id } = useParams();
+  return <Navigate to={`/admin/orders/${id}`} replace />;
+}
 function AppRoutes() {
   return <Routes>
       {
@@ -85,24 +87,24 @@ function AppRoutes() {
         <Route path="customers/new" element={<AdminAddCustomer />} />
         <Route path="customers/:id" element={<AdminCustomerDetail />} />
         <Route path="customers/:id/billing" element={<AdminCustomerBilling />} />
-        <Route path="customers/:id/orders" element={<AdminCustomerOrders />} />
-        <Route path="customers/:id/transactions" element={<AdminCustomerTransactions />} />
-        <Route path="customers/:id/active-orders" element={<AdminCustomerActiveOrders />} />
+        <Route path="customers/:id/orders" element={<ToCustomerTab tab="orders" />} />
+        <Route path="customers/:id/transactions" element={<ToCustomerTab tab="transactions" />} />
+        <Route path="customers/:id/active-orders" element={<ToCustomerTab tab="orders" />} />
         <Route path="deliveries" element={<AdminDeliveries />} />
         <Route path="orders" element={<AdminOrders />} />
         <Route path="orders/new" element={<AdminAddOrder />} />
         <Route path="orders/:id" element={<AdminOrderDetail />} />
-        <Route path="orders/:id/edit" element={<AdminEditOrder />} />
+        <Route path="orders/:id/edit" element={<ToOrder />} />
         <Route path="products" element={<AdminProducts />} />
-        <Route path="products/new" element={<AdminAddProduct />} />
+        <Route path="products/new" element={<AdminProductForm />} />
         <Route path="products/:id" element={<AdminViewProduct />} />
-        <Route path="products/:id/edit" element={<AdminEditProduct />} />
+        <Route path="products/:id/edit" element={<AdminProductForm />} />
         <Route path="production" element={<AdminProduction />} />
         <Route path="production/:productId" element={<AdminProductionEntry />} />
         <Route path="production/:productId/edit" element={<AdminProductionForm />} />
-        <Route path="stock" element={<AdminStockInventory />} />
-        <Route path="low-stock" element={<AdminLowStock />} />
-        <Route path="out-of-stock" element={<AdminOutOfStock />} />
+        <Route path="stock" element={<Navigate to="/admin/products" replace />} />
+        <Route path="low-stock" element={<Navigate to="/admin/products?stock=low_stock" replace />} />
+        <Route path="out-of-stock" element={<Navigate to="/admin/products?stock=out_of_stock" replace />} />
         <Route path="stock-history" element={<AdminStockLedger />} />
         <Route path="leftover-stock" element={<AdminLeftoverStock />} />
         <Route path="production-log" element={<AdminProductionLog />} />
@@ -158,7 +160,11 @@ function AppRoutes() {
     </Routes>;
 }
 function App() {
-  return <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID || "no-client-id"}>
+  const [googleClientId, setGoogleClientId] = useState(BUILT_IN_CLIENT_ID || NO_CLIENT_ID);
+  useEffect(() => {
+    loadGoogleClientId().then(setGoogleClientId).catch(() => {}); // Google login just stays off
+  }, []);
+  return <GoogleOAuthProvider clientId={googleClientId}>
       <AppProvider>
         <ToastProvider>
           <BrowserRouter>

@@ -1,16 +1,6 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import "./Footer.css";
 function Footer() {
-  const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
-  const handleNewsletter = (e) => {
-    e.preventDefault();
-    if (email.includes("@")) {
-      setSubscribed(true);
-      setEmail("");
-    }
-  };
   return <footer className="site-footer">
       <div className="footer-inner">
         <div className="footer-grid">
@@ -83,26 +73,6 @@ function Footer() {
               <li>🕐 Mon–Sat: 6 AM – 8 PM</li>
             </ul>
           </div>
-        </div>
-
-        {
-    /* Newsletter */
-  }
-        <div className="footer-newsletter">
-          <div>
-            <h4>Stay in the loop</h4>
-            <p>Get seasonal offers and farm updates straight to your inbox.</p>
-          </div>
-          {subscribed ? <p className="newsletter-success">✓ You're subscribed! Check your inbox.</p> : <form className="newsletter-form" onSubmit={handleNewsletter}>
-              <input
-    type="email"
-    placeholder="your@email.com"
-    value={email}
-    onChange={(e) => setEmail(e.target.value)}
-    required
-  />
-              <button type="submit">Subscribe</button>
-            </form>}
         </div>
 
         <div className="footer-bottom">

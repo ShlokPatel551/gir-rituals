@@ -581,7 +581,7 @@
   width: 100%;
 }
 
-.aord-confirm-btn:hover:not(:disabled) { background: var(--admin-primary-container, #5A3B22); }
+.aord-confirm-btn:hover:not(:disabled) { background: #5A3B22; }
 .aord-confirm-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .aord-confirm-btn .material-symbols-outlined { font-size: 1.2rem; }
 

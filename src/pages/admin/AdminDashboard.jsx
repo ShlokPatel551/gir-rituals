@@ -17,7 +17,7 @@ const REVENUE_BARS = [
 
 const QUICK_ACTIONS = [
   { label: "New order",      sub: "Add one-time or subscription", icon: "add_shopping_cart", iconBg: "#d1fae5", iconColor: "#059669", path: "/admin/orders/new"    },
-  { label: "Add customer",   sub: "Register a new customer",      icon: "person_add",        iconBg: "#dbeafe", iconColor: "#1d4ed8", path: "/admin/customers"      },
+  { label: "Add customer",   sub: "Register a new customer",      icon: "person_add",        iconBg: "#dbeafe", iconColor: "#1d4ed8", path: "/admin/customers/new"      },
   { label: "View deliveries",sub: "Today's route & status",       icon: "local_shipping",    iconBg: "#fef3c7", iconColor: "#d97706", path: "/admin/deliveries"     },
   { label: "Log production", sub: "Record today's batch",         icon: "agriculture",       iconBg: "#f3e8ff", iconColor: "#7c3aed", path: "/admin/production"     },
 ];

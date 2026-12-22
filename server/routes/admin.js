@@ -7,6 +7,7 @@ import { requireAdmin, requireAdminRole } from '../middleware/auth.js';
 import { JWT_SECRET as SECRET } from '../lib/secret.js';
 import { notify } from '../lib/notify.js';
 import { setSubscriptionStatus } from '../lib/subscriptions.js';
+import { indiaDate } from '../lib/dates.js';
 
 const router = Router();
 
@@ -129,7 +130,8 @@ router.get('/customers/:id', requireAdmin, (req, res) => {
     pinCode: delivery.pin_code || '',
     status: c.created_at >= thirtyDaysAgo ? 'new' : 'active',
     subscriptions,
-    bills:    db.prepare('SELECT * FROM bills  WHERE user_id=? ORDER BY due_date DESC').all(c.id),
+    bills:    db.prepare('SELECT * FROM bills  WHERE user_id=? ORDER BY due_date DESC').all(c.id)
+      .map(b => ({ ...b, items: db.prepare('SELECT description,qty,rate,amount FROM bill_items WHERE bill_id=?').all(b.id) })),
     orders:   db.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC').all(c.id),
     deliveries,
     statement,
@@ -137,13 +139,48 @@ router.get('/customers/:id', requireAdmin, (req, res) => {
 });
 
 // ── Orders ────────────────────────────────────────────────────────
+// "delivered" covers the older "completed" status too
+const ORDER_FILTERS = {
+  active:    "o.status NOT IN ('delivered','completed','cancelled')",
+  delivered: "o.status IN ('delivered','completed')",
+  cancelled: "o.status='cancelled'",
+};
+
 router.get('/orders', requireAdmin, (req, res) => {
   const { limit, offset } = paginate(req);
+  const where = Object.hasOwn(ORDER_FILTERS, req.query.status ?? '') ? ORDER_FILTERS[req.query.status] : '1=1';
   const rows  = db.prepare(
-    'SELECT o.*,u.email,u.first_name,u.last_name FROM orders o JOIN users u ON o.user_id=u.id ORDER BY o.created_at DESC LIMIT ? OFFSET ?'
+    `SELECT o.*,u.email,u.first_name,u.last_name,u.client_id FROM orders o JOIN users u ON o.user_id=u.id WHERE ${where} ORDER BY o.created_at DESC LIMIT ? OFFSET ?`
   ).all(limit, offset);
-  const total = db.prepare('SELECT COUNT(*) as c FROM orders').get().c;
-  res.json({ rows, total });
+  const count  = (w) => db.prepare(`SELECT COUNT(*) as c FROM orders o JOIN users u ON o.user_id=u.id WHERE ${w}`).get().c;
+  const counts = { all: count('1=1') };
+  for (const [key, w] of Object.entries(ORDER_FILTERS)) counts[key] = count(w);
+  res.json({ rows, total: count(where), counts });
+});
+
+router.get('/orders/:id', requireAdmin, (req, res) => {
+  const o = db.prepare(`
+    SELECT o.*,u.email,u.first_name,u.last_name,u.client_id,u.phone,a.street,a.city,a.state,a.pin_code
+    FROM orders o JOIN users u ON o.user_id=u.id
+    LEFT JOIN addresses a ON a.user_id=u.id AND a.type='delivery'
+    WHERE o.id=?
+  `).get(req.params.id);
+  if (!o) return res.status(404).json({ error: 'Order not found' });
+  res.json(o);
+});
+
+router.put('/orders/:id/status', requireAdmin, requireAdminRole('owner', 'manager'), (req, res) => {
+  const { status } = req.body;
+  if (!['delivered', 'cancelled'].includes(status)) return res.status(400).json({ error: 'status must be delivered or cancelled' });
+  const o = db.prepare('SELECT * FROM orders WHERE id=?').get(req.params.id);
+  if (!o) return res.status(404).json({ error: 'Order not found' });
+  if (['delivered', 'completed', 'cancelled'].includes(o.status))
+    return res.status(409).json({ error: `This order is already ${o.status}` });
+
+  db.prepare('UPDATE orders SET status=? WHERE id=?').run(status, o.id);
+  if (status === 'delivered') notify(o.user_id, 'Order Delivered', `Your order for "${o.product_name}" has been delivered.`, '/orders');
+  else notify(o.user_id, 'Order Cancelled', `Your order for "${o.product_name}" was cancelled by our team. Please contact us about your refund.`, '/orders');
+  res.json({ success: true, status });
 });
 
 // ── Billing ───────────────────────────────────────────────────────
@@ -157,6 +194,16 @@ router.get('/billing', requireAdmin, (req, res) => {
   const revenue     = db.prepare("SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='paid'").get().r;
   const outstanding = db.prepare("SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='unpaid'").get().r;
   res.json({ rows, total, unpaid, revenue, outstanding });
+});
+
+// For payments received outside the app (cash, direct UPI)
+router.post('/bills/:id/mark-paid', requireAdmin, (req, res) => {
+  const bill = db.prepare('SELECT * FROM bills WHERE id=?').get(req.params.id);
+  if (!bill) return res.status(404).json({ error: 'Bill not found' });
+  if (bill.status === 'paid') return res.status(409).json({ error: 'This bill is already paid' });
+  db.prepare("UPDATE bills SET status='paid', paid_date=?, payment_method='Received by admin' WHERE id=?").run(indiaDate(), bill.id);
+  notify(bill.user_id, 'Payment Received', `We received your payment of ₹${bill.amount} for ${bill.period}. Thank you!`, '/bills');
+  res.json({ success: true });
 });
 
 // ── Finance ───────────────────────────────────────────────────────
@@ -845,7 +892,7 @@ router.post('/comms/conversations/:id/messages', requireAdmin, async (req, res) 
   if (!body?.trim()) return res.status(400).json({ error: 'body required' });
 
   const conv = db.prepare(`
-    SELECT c.*, u.phone, u.email AS customer_email
+    SELECT c.*, u.id AS user_id, u.phone, u.email AS customer_email
     FROM comms_conversations c
     LEFT JOIN users u ON u.client_id = c.client_id
     WHERE c.id=?
@@ -858,7 +905,13 @@ router.post('/comms/conversations/:id/messages', requireAdmin, async (req, res) 
   // Attempt real delivery
   try {
     const to = conv.channel === 'email' ? conv.customer_email : conv.phone;
-    if (to) {
+    if (conv.channel === 'website') {
+      // Website messages are answered in the customer's notifications
+      if (conv.user_id) {
+        notify(conv.user_id, 'Reply from Gir Rituals', body.trim(), '/notifications');
+        deliveryStatus = 'delivered';
+      }
+    } else if (to) {
       await sendCommsMessage({ channel: conv.channel, to, body: body.trim() });
       deliveryStatus = 'delivered';
     }

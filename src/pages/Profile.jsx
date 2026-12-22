@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useApp } from "../context/AppContext";
+import { useToast } from "../context/ToastContext";
 function Profile() {
   const { user, logout } = useApp();
   const navigate = useNavigate();
@@ -26,8 +27,41 @@ function Profile() {
       <button type="button" className="btn btn-danger" style={{ width: "100%" }} onClick={handleLogout}>Logout</button>
     </div>;
 }
+function PersonalInfoForm({ user, onSave }) {
+  const [form, setForm] = useState({ firstName: user.firstName ?? "", lastName: user.lastName ?? "", phone: user.phone ?? "" });
+  const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
+  return <form className="card" style={{ marginBottom: "1rem" }} onSubmit={(e) => { e.preventDefault(); onSave(form, "Personal info saved."); }}>
+      <h3>Personal Info</h3>
+      <div className="form-group"><label>First name</label><input required value={form.firstName} onChange={set("firstName")} /></div>
+      <div className="form-group"><label>Last name</label><input required value={form.lastName} onChange={set("lastName")} /></div>
+      <div className="form-group"><label>Email (cannot be changed)</label><input value={user.email ?? ""} readOnly /></div>
+      <div className="form-group"><label>Phone</label><input type="tel" required value={form.phone} onChange={set("phone")} /></div>
+      <button type="submit" className="btn btn-primary">Save Changes</button>
+    </form>;
+}
+function AddressForm({ title, field, address, onSave }) {
+  const [form, setForm] = useState({ street: "", city: "", state: "", pinCode: "", ...address });
+  const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
+  return <form className="card" style={{ marginBottom: "1rem" }} onSubmit={(e) => { e.preventDefault(); onSave({ [field]: form }, `${title} saved.`); }}>
+      <h3>{title}</h3>
+      <div className="form-group"><label>Street</label><input required value={form.street} onChange={set("street")} /></div>
+      <div className="form-group"><label>City</label><input required value={form.city} onChange={set("city")} /></div>
+      <div className="form-group"><label>State</label><input required value={form.state} onChange={set("state")} /></div>
+      <div className="form-group"><label>PIN Code</label><input required inputMode="numeric" pattern="[0-9]{6}" title="6 digits" value={form.pinCode} onChange={set("pinCode")} /></div>
+      <button type="submit" className="btn btn-secondary">Save {title}</button>
+    </form>;
+}
 function AccountSettings() {
-  const { user, paymentMethods, addPaymentMethod, removePaymentMethod, setDefaultPaymentMethod } = useApp();
+  const { user, updateProfile, paymentMethods, addPaymentMethod, removePaymentMethod, setDefaultPaymentMethod } = useApp();
+  const { showToast } = useToast();
+  const handleSave = async (changes, message) => {
+    try {
+      await updateProfile(changes);
+      showToast(message);
+    } catch (err) {
+      showToast(err.message || "Could not save. Please try again.", "error");
+    }
+  };
   const navigate = useNavigate();
   const location = useLocation();
   const successMessage = location.state?.message;
@@ -70,45 +104,22 @@ function AccountSettings() {
           {successMessage}
         </p>}
 
-      <div className="card" style={{ marginBottom: "1rem" }}>
-        <h3>Personal Info</h3>
-        <div className="form-group"><label>Name</label><input defaultValue={`${user.firstName} ${user.lastName}`} /></div>
-        <div className="form-group"><label>Email</label><input defaultValue={user.email} readOnly /></div>
-        <div className="form-group"><label>Phone</label><input defaultValue={user.phone} /></div>
-        <button type="button" className="btn btn-primary">Save Changes</button>
-      </div>
+      {/* The keys refill the forms once the saved details have loaded */}
+      <PersonalInfoForm key={`${user.clientId}${user.phone}${user.lastName}`} user={user} onSave={handleSave} />
 
       <div className="card" style={{ marginBottom: "1rem" }}>
         <h3>Change Password</h3>
-        <p style={{ fontSize: "0.85rem", color: "var(--md-on-surface-variant)", marginBottom: "1rem" }}>
-          OTP will be sent to your phone and email before the new password is saved.
-        </p>
         <form onSubmit={handleChangePassword}>
           {passError && <p style={{ color: "var(--md-error)", fontSize: "0.9rem", marginBottom: "0.75rem" }}>{passError}</p>}
           <div className="form-group"><label>Current password</label><input type="password" required value={currentPass} onChange={(e) => setCurrentPass(e.target.value)} /></div>
           <div className="form-group"><label>New password</label><input type="password" required value={newPass} onChange={(e) => setNewPass(e.target.value)} /></div>
           <div className="form-group"><label>Confirm new password</label><input type="password" required value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} /></div>
-          <button type="submit" className="btn btn-secondary">Send OTP & Update</button>
+          <button type="submit" className="btn btn-secondary">Update Password</button>
         </form>
       </div>
 
-      <div className="card" style={{ marginBottom: "1rem" }}>
-        <h3>Billing Address</h3>
-        <div className="form-group"><label>Street</label><input defaultValue={user.billingAddress.street} /></div>
-        <div className="form-group"><label>City</label><input defaultValue={user.billingAddress.city} /></div>
-        <div className="form-group"><label>State</label><input defaultValue={user.billingAddress.state} /></div>
-        <div className="form-group"><label>PIN Code</label><input defaultValue={user.billingAddress.pinCode} /></div>
-        <button type="button" className="btn btn-secondary">Save Billing Address</button>
-      </div>
-
-      <div className="card" style={{ marginBottom: "1rem" }}>
-        <h3>Delivery Address</h3>
-        <div className="form-group"><label>Street</label><input defaultValue={user.deliveryAddress.street} /></div>
-        <div className="form-group"><label>City</label><input defaultValue={user.deliveryAddress.city} /></div>
-        <div className="form-group"><label>State</label><input defaultValue={user.deliveryAddress.state} /></div>
-        <div className="form-group"><label>PIN Code</label><input defaultValue={user.deliveryAddress.pinCode} /></div>
-        <button type="button" className="btn btn-secondary">Save Delivery Address</button>
-      </div>
+      <AddressForm key={`b${JSON.stringify(user.billingAddress)}`} title="Billing Address" field="billingAddress" address={user.billingAddress} onSave={handleSave} />
+      <AddressForm key={`d${JSON.stringify(user.deliveryAddress)}`} title="Delivery Address" field="deliveryAddress" address={user.deliveryAddress} onSave={handleSave} />
 
       <div className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
@@ -155,6 +166,21 @@ function AccountSettings() {
 function Feedback() {
   const [rating, setRating] = useState(0);
   const [submitted, setSubmitted] = useState(false);
+  const [comment, setComment] = useState("");
+  const [sending, setSending] = useState(false);
+  const { showToast } = useToast();
+  const handleSubmit = async () => {
+    if (!rating) { showToast("Please choose a star rating.", "error"); return; }
+    setSending(true);
+    try {
+      await api.sendSupportMessage("Feedback", `${rating}/5 stars. ${comment.trim()}`.trim());
+      setSubmitted(true);
+    } catch (err) {
+      showToast(err.message || "Could not send your feedback.", "error");
+    } finally {
+      setSending(false);
+    }
+  };
   if (submitted) {
     return <div className="empty-state">
         <div className="emoji">🙏</div>
@@ -171,8 +197,8 @@ function Feedback() {
         <div style={{ display: "flex", gap: "0.25rem", marginBottom: "1rem" }}>
           {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" onClick={() => setRating(n)} style={{ background: "none", fontSize: "1.5rem" }}>{n <= rating ? "\u2605" : "\u2606"}</button>)}
         </div>
-        <textarea rows={4} placeholder="Tell us more…" style={{ width: "100%", padding: "0.75rem", borderRadius: 8, border: "1px solid var(--border)" }} />
-        <button type="button" className="btn btn-primary" style={{ marginTop: "1rem" }} onClick={() => setSubmitted(true)}>Submit</button>
+        <textarea rows={4} maxLength={1900} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Tell us more…" style={{ width: "100%", padding: "0.75rem", borderRadius: 8, border: "1px solid var(--border)" }} />
+        <button type="button" className="btn btn-primary" style={{ marginTop: "1rem" }} disabled={sending} onClick={handleSubmit}>{sending ? "Sending…" : "Submit"}</button>
       </div>
     </div>;
 }
