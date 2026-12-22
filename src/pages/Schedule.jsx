@@ -5,6 +5,7 @@ import { useToast } from "../context/ToastContext";
 import { api } from "../lib/api";
 import { formatDate, indiaDate, rupees } from "../lib/format";
 import { MAX_DAYS_AHEAD, PLANS, nextDelivery, planOf } from "../lib/plans";
+import { DeliveryAddress, useDeliveryAddress } from "../components/DeliveryAddress";
 import "./Schedule.css";
 
 /* ── Images ─────────────────────────────────────────────────── */
@@ -77,7 +78,7 @@ function useSchedule(month) {
 const canStartOn = (date) => date >= indiaDate(1) && date <= indiaDate(MAX_DAYS_AHEAD);
 
 function AddDelivery({ formRef, subscriptions, ready, startDate, onStartDate, onAdded }) {
-  const { products, createRitual, user } = useApp();
+  const { products, createRitual } = useApp();
   const { showToast } = useToast();
   const [chosen, setChosen] = useState("");
   const [plan,   setPlan]   = useState("daily");
@@ -88,13 +89,14 @@ function AddDelivery({ formRef, subscriptions, ready, startDate, onStartDate, on
   const taken     = new Set(subscriptions.map(s => s.productId));
   const available = products.filter(p => !taken.has(p.id));
   const product   = available.find(p => p.id === chosen) ?? available[0];
-  const noAddress = user.clientId && !user.deliveryAddress?.street;
+  const address   = useDeliveryAddress();
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
+      await address.save();
       await createRitual(product.id, qty, startDate, plan);
       const first = nextDelivery(plan, startDate);
       showToast(`${product.name} starts on ${formatDate(first)}.`);
@@ -114,7 +116,6 @@ function AddDelivery({ formRef, subscriptions, ready, startDate, onStartDate, on
       <h5 className="sc-add-title">Add a delivery</h5>
       {!ready ? <p className="sc-add-note">Loading…</p>
         : !product ? <p className="sc-add-note">All our products are already in your schedule.</p>
-        : noAddress ? <p className="sc-add-note">Please <Link to="/profile/settings">add your delivery address</Link> first.</p>
         : (
         <>
           <label className="sc-add-field">
@@ -145,8 +146,9 @@ function AddDelivery({ formRef, subscriptions, ready, startDate, onStartDate, on
             {startDate && <>First delivery: {formatDate(nextDelivery(plan, startDate))}. </>}
             {rupees(product.price * (qty || 0))} per delivery before GST, added to your monthly bill. Nothing to pay now, and you can pause anytime.
           </p>
+          <DeliveryAddress address={address} />
           {error && <p className="sc-add-error" role="alert">{error}</p>}
-          <button type="submit" className="sc-btn-primary sc-add-btn" disabled={busy}>
+          <button type="submit" className="sc-btn-primary sc-add-btn" disabled={busy || !address.saved}>
             {busy ? "Adding…" : "Start delivery"}
           </button>
           <p className="sc-add-note">Need something just once? <Link to="/products">Order it from Products</Link>.</p>

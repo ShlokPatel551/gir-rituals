@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { formatDate, indiaDate, rupees } from "../lib/format";
 import { MAX_DAYS_AHEAD, PLANS, nextDelivery, planOf } from "../lib/plans";
+import { DeliveryAddress, useDeliveryAddress } from "./DeliveryAddress";
 import "./SubscribePlans.css";
 
 /** Popup to choose a subscription plan for one product. */
 function SubscribePlans({ product, initialQty = 1, onClose, onDone }) {
-  const { createRitual, user } = useApp();
+  const { createRitual } = useApp();
   const { showToast } = useToast();
   const [plan,  setPlan]  = useState("daily");
   const [qty,   setQty]   = useState(initialQty);
   const [start, setStart] = useState(() => indiaDate(1));
   const [busy,  setBusy]  = useState(false);
   const [error, setError] = useState("");
-  const noAddress = user.clientId && !user.deliveryAddress?.street;
+  const address = useDeliveryAddress();
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
@@ -28,6 +28,7 @@ function SubscribePlans({ product, initialQty = 1, onClose, onDone }) {
     setBusy(true);
     setError("");
     try {
+      await address.save();
       await createRitual(product.id, qty, start, plan);
       showToast(`${product.name}: ${planOf(plan).name} starts ${formatDate(nextDelivery(plan, start))}.`);
       onDone?.();
@@ -84,12 +85,12 @@ function SubscribePlans({ product, initialQty = 1, onClose, onDone }) {
           {start && <>First delivery: <strong>{formatDate(nextDelivery(plan, start), { weekday: "short", day: "numeric", month: "short" })}</strong>. </>}
           {rupees(perDelivery)} per delivery before GST, added to your monthly bill. Nothing to pay now, and you can pause anytime.
         </p>
-        {noAddress && <p className="sp-note">Please <Link to="/profile/settings">add your delivery address</Link> first.</p>}
+        <DeliveryAddress address={address} />
         {error && <p className="sp-error" role="alert">{error}</p>}
 
         <div className="sp-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={busy || noAddress}>
+          <button type="submit" className="btn btn-primary" disabled={busy || !address.saved}>
             {busy ? "Subscribing…" : "Subscribe"}
           </button>
         </div>
