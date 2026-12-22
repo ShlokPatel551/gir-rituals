@@ -1,5 +1,14 @@
 import db from '../db.js';
 
+/** Compares the last 10 digits, so +91, spaces and dashes don't matter. */
+export function findCustomerByPhone(phone) {
+  const digits = String(phone).replace(/\D/g, '').slice(-10);
+  if (digits.length < 10) return undefined;
+  return db.prepare(
+    "SELECT * FROM users WHERE substr(REPLACE(REPLACE(phone,' ',''),'-',''),-10)=? AND is_admin=0"
+  ).get(digits);
+}
+
 export function findOrCreateConv(clientId, channel) {
   let conv = db.prepare(
     'SELECT * FROM comms_conversations WHERE client_id=? AND channel=?'

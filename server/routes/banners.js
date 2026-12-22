@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import db from '../db.js';
+import { promoStatus } from '../lib/promoStatus.js';
 
 const router = Router();
 
 router.get('/', (req, res) => {
   res.set('Cache-Control', 'public, max-age=60');
   const rows = db.prepare(
-    "SELECT * FROM admin_banners WHERE status='active' ORDER BY display_order ASC, created_at DESC"
-  ).all();
+    "SELECT * FROM admin_banners WHERE status IN ('active','upcoming') ORDER BY display_order ASC, created_at DESC"
+  ).all().filter(r => promoStatus(r) === 'active');
   res.json(rows.map(r => {
     const bg = r.bg_color || '#1b4332';
     return {

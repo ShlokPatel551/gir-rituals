@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import twilio    from 'twilio';
 import { getCred } from './credentials.js';
+import { internationalPhone } from './phone.js';
 
 // ── Lazy enable checks ─────────────────────────────────────────────
 const isMsg91Enabled   = () => !!(getCred('MSG91_AUTH_KEY') && getCred('MSG91_WHATSAPP_NUMBER'));
@@ -42,7 +43,7 @@ function getMailer() {
 
 // ── MSG91 WhatsApp ─────────────────────────────────────────────────
 async function sendWhatsAppMsg91(to, body) {
-  const phone = to.replace(/\D/g, '');
+  const phone = internationalPhone(to).replace(/\D/g, '');
   const r = await fetch('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/', {
     method:  'POST',
     headers: { 'Content-Type': 'application/json', authkey: getCred('MSG91_AUTH_KEY') },
@@ -66,7 +67,7 @@ async function sendWhatsAppTwilio(to, body) {
   await getTwilio().messages.create({
     body,
     from: `whatsapp:${getCred('TWILIO_WHATSAPP_FROM')}`,
-    to:   `whatsapp:${to}`,
+    to:   `whatsapp:${internationalPhone(to)}`,
   });
 }
 
@@ -82,7 +83,7 @@ export async function sendCommsMessage({ channel, to, body, subject }) {
     case 'sms':
       if (!isSmsEnabled()) throw new Error('No SMS provider configured. Set TWILIO_SID/TOKEN/PHONE in Settings or .env');
       await getTwilio().messages.create({
-        body, from: getCred('TWILIO_PHONE'), to,
+        body, from: getCred('TWILIO_PHONE'), to: internationalPhone(to),
       });
       return;
 
@@ -96,7 +97,7 @@ export async function sendCommsMessage({ channel, to, body, subject }) {
         html:    `
           <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px">
             <h3 style="color:#7B5233;margin:0 0 16px">Gir Rituals</h3>
-            <p style="line-height:1.7;color:#333">${body.replace(/\n/g, '<br>')}</p>
+            <p style="line-height:1.7;color:#333">${body.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')}</p>
             <p style="color:#999;font-size:12px;margin-top:32px;border-top:1px solid #eee;padding-top:12px">
               Reply directly to this email to continue your conversation with our team.
             </p>

@@ -1,11 +1,22 @@
 import nodemailer from 'nodemailer';
 import twilio from 'twilio';
 import { getCred } from './credentials.js';
+import { internationalPhone } from './phone.js';
 
 // ── Lazy enable checks (evaluated at send time, not module load) ────
 const isEmailEnabled = () => !!(getCred('SMTP_USER') && process.env.SMTP_PASS);
 const isSmsEnabled   = () => !!(getCred('TWILIO_SID') && getCred('TWILIO_TOKEN') && getCred('TWILIO_PHONE'));
 const isWaEnabled    = () => !!(getCred('TWILIO_SID') && getCred('TWILIO_TOKEN') && getCred('TWILIO_WHATSAPP_FROM'));
+
+export const canEmailCode = () => isEmailEnabled();
+export const canPhoneCode = () => isSmsEnabled() || isWaEnabled();
+
+/** Where sign-up codes go: 'phone', 'email', or null when nothing is connected to send them. */
+export function signupCodeChannel() {
+  if (canPhoneCode()) return 'phone';
+  if (canEmailCode()) return 'email';
+  return process.env.NODE_ENV === 'production' ? null : 'phone'; // development shows the code on screen
+}
 
 // ── Singletons — recreated if credentials change ───────────────────
 let _mailer    = null;
@@ -59,7 +70,7 @@ async function sendSms(to, code) {
   await getTwilio().messages.create({
     body: `Your Gir Rituals OTP is ${code}. Valid for 5 minutes. Do not share.`,
     from: getCred('TWILIO_PHONE'),
-    to,
+    to: internationalPhone(to),
   });
 }
 
@@ -67,7 +78,7 @@ async function sendWhatsApp(to, code) {
   await getTwilio().messages.create({
     body: `Your Gir Rituals OTP is *${code}*. Valid for 5 minutes. Do not share.`,
     from: `whatsapp:${getCred('TWILIO_WHATSAPP_FROM')}`,
-    to:   `whatsapp:${to}`,
+    to:   `whatsapp:${internationalPhone(to)}`,
   });
 }
 
@@ -111,8 +122,8 @@ export async function deliverOtp({ email, phone, code, log }) {
   }
 
   const anySent = results.email || results.sms || results.whatsapp;
-  if (!anySent && (isEmailEnabled() || isSmsEnabled() || isWaEnabled())) {
-    throw new Error(`OTP delivery failed: ${errors.join('; ')}`);
+  if (!anySent) {
+    throw new Error(`OTP delivery failed: ${errors.join('; ') || 'nothing is connected to send it'}`);
   }
 
   return results;

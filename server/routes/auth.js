@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { createPublicKey, randomBytes, createHash } from 'crypto';
+import { createPublicKey, randomBytes, randomInt, createHash } from 'crypto';
 import db from '../db.js';
 import { notify } from '../lib/notify.js';
 import { requireAuth } from '../middleware/auth.js';
 import { JWT_SECRET as SECRET } from '../lib/secret.js';
-import { deliverOtp } from '../lib/otp.js';
+import { deliverOtp, canEmailCode, canPhoneCode } from '../lib/otp.js';
+import { asyncRoute } from '../lib/asyncRoute.js';
 
 const router = Router();
 
@@ -28,12 +29,17 @@ const TTL_LONG   = 30 * 24 * 60 * 60 * 1000; // 30 days — remember me
 const OTP_MAX_ATTEMPTS = 5;
 
 // ── Password strength ──────────────────────────────────────────────
+// Same rule as the sign-up, reset and change password screens
 function validatePassword(password) {
-  if (!password || password.length < 8) return 'Password must be at least 8 characters';
-  if (!/[A-Z]/.test(password))          return 'Password must contain at least one uppercase letter';
-  if (!/[0-9]/.test(password))          return 'Password must contain at least one number';
+  if (typeof password !== 'string' || password.length < 8) return 'Password must be at least 8 characters';
+  if (!/[0-9]/.test(password))        return 'Password must contain at least one number';
+  if (!/[^A-Za-z0-9]/.test(password)) return 'Password must contain at least one special character';
   return null;
 }
+
+const text = (v) => (typeof v === 'string' ? v.trim() : '');
+const newCode = () => String(randomInt(100000, 1000000));
+const CODES_OFF = 'Codes cannot be sent right now. Please contact us for help.';
 
 // ── Token helpers ──────────────────────────────────────────────────
 function makeAccessToken(payload) {
@@ -52,8 +58,9 @@ function issueRefreshToken(userId, isAdmin = false, ttlMs = TTL_LONG, req = null
   return token;
 }
 
-function revokeAllUserTokens(userId) {
-  db.prepare('UPDATE refresh_tokens SET revoked=1 WHERE user_id=? AND revoked=0').run(userId);
+function revokeAllUserTokens(userId, exceptRawToken = '') {
+  const keep = createHash('sha256').update(exceptRawToken).digest('hex');
+  db.prepare('UPDATE refresh_tokens SET revoked=1 WHERE user_id=? AND revoked=0 AND token_hash<>?').run(userId, keep);
 }
 
 // Customer sessions never carry admin rights, even for staff accounts. Admins sign in via /api/admin/login.
@@ -78,7 +85,7 @@ function buildUserPayload(user, addresses = []) {
 // POST /api/auth/login
 router.post('/login', (req, res) => {
   const { email, password, rememberMe = false } = req.body;
-  if (!email || !password) return res.status(400).json({ error: 'Email and password required' });
+  if (!text(email) || typeof password !== 'string' || !password) return res.status(400).json({ error: 'Email and password required' });
 
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email.toLowerCase().trim());
   if (!user || !bcrypt.compareSync(password, user.password_hash))
@@ -94,13 +101,17 @@ router.post('/login', (req, res) => {
 
 // POST /api/auth/register
 router.post('/register', (req, res) => {
-  const { firstName, lastName, email, phone, password, billingAddress, deliveryAddress } = req.body;
-  if (!email || !password) return res.status(400).json({ error: 'Email and password required' });
+  const { password, billingAddress, deliveryAddress } = req.body;
+  const firstName = text(req.body.firstName), lastName = text(req.body.lastName), phone = text(req.body.phone);
+  const email     = text(req.body.email).toLowerCase();
+  if (!email || !password)      return res.status(400).json({ error: 'Email and password required' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address' });
+  if (!firstName || !lastName) return res.status(400).json({ error: 'First and last name are required' });
 
   const pwErr = validatePassword(password);
   if (pwErr) return res.status(400).json({ error: pwErr });
 
-  if (db.prepare('SELECT id FROM users WHERE email = ?').get(email.toLowerCase()))
+  if (db.prepare('SELECT id FROM users WHERE email = ?').get(email))
     return res.status(409).json({ error: 'Email already registered' });
 
   const chars    = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -109,11 +120,11 @@ router.post('/register', (req, res) => {
 
   const { lastInsertRowid: uid } = db.prepare(
     'INSERT INTO users (client_id,first_name,last_name,email,phone,password_hash) VALUES (?,?,?,?,?,?)'
-  ).run(clientId, firstName, lastName, email.toLowerCase().trim(), phone || '', hash);
+  ).run(clientId, firstName, lastName, email, phone, hash);
 
   const ia = db.prepare('INSERT INTO addresses (user_id,type,street,city,state,pin_code) VALUES (?,?,?,?,?,?)');
-  if (billingAddress)  ia.run(uid, 'billing',  billingAddress.street,  billingAddress.city,  billingAddress.state,  billingAddress.pinCode);
-  if (deliveryAddress) ia.run(uid, 'delivery', deliveryAddress.street, deliveryAddress.city, deliveryAddress.state, deliveryAddress.pinCode);
+  if (billingAddress)  ia.run(uid, 'billing',  text(billingAddress.street),  text(billingAddress.city),  text(billingAddress.state),  text(billingAddress.pinCode));
+  if (deliveryAddress) ia.run(uid, 'delivery', text(deliveryAddress.street), text(deliveryAddress.city), text(deliveryAddress.state), text(deliveryAddress.pinCode));
 
   const newUser   = db.prepare('SELECT * FROM users WHERE id = ?').get(uid);
   const addresses = db.prepare('SELECT * FROM addresses WHERE user_id = ?').all(uid);
@@ -190,10 +201,12 @@ router.post('/logout', (req, res) => {
 });
 
 // POST /api/auth/otp/send
-router.post('/otp/send', async (req, res) => {
-  const { identifier } = req.body;
+router.post('/otp/send', asyncRoute(async (req, res) => {
+  const identifier = text(req.body.identifier);
   if (!identifier) return res.status(400).json({ error: 'Identifier required' });
-  const code      = String(Math.floor(100000 + Math.random() * 900000));
+  if (process.env.NODE_ENV === 'production' && !(identifier.includes('@') ? canEmailCode() : canPhoneCode()))
+    return res.status(503).json({ error: CODES_OFF });
+  const code      = newCode();
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
   db.prepare('DELETE FROM otps WHERE identifier = ?').run(identifier);
   db.prepare('INSERT INTO otps (identifier,code,expires_at) VALUES (?,?,?)').run(identifier, code, expiresAt);
@@ -212,11 +225,12 @@ router.post('/otp/send', async (req, res) => {
   }
   if (process.env.NODE_ENV !== 'production' && !resp.code) resp.code = code;
   res.json(resp);
-});
+}));
 
 // POST /api/auth/otp/verify
 router.post('/otp/verify', (req, res) => {
-  const { identifier, code } = req.body;
+  const { code } = req.body;
+  const identifier = text(req.body.identifier);
   const otp = db.prepare('SELECT * FROM otps WHERE identifier=? AND used=0 ORDER BY created_at DESC LIMIT 1').get(identifier);
   if (!otp)                                  return res.status(400).json({ error: 'No OTP found' });
   if (otp.attempts >= OTP_MAX_ATTEMPTS)      return res.status(429).json({ error: 'Too many attempts. Request a new OTP.' });
@@ -231,7 +245,7 @@ router.post('/otp/verify', (req, res) => {
 });
 
 // POST /api/auth/google  — verifies access token with Google, never trusts client-supplied email
-router.post('/google', async (req, res) => {
+router.post('/google', asyncRoute(async (req, res) => {
   const { accessToken } = req.body;
   if (typeof accessToken !== 'string' || !accessToken) return res.status(400).json({ error: 'Access token required' });
   const googleClientId = process.env.VITE_GOOGLE_CLIENT_ID?.trim();
@@ -274,10 +288,10 @@ router.post('/google', async (req, res) => {
   const refresh   = issueRefreshToken(user.id, false, TTL_LONG, req);
   res.cookie(REFRESH_COOKIE, refresh, refreshCookieOpts(TTL_LONG));
   res.json({ token: makeAccessToken(payload), user: payload });
-});
+}));
 
 // POST /api/auth/apple
-router.post('/apple', async (req, res) => {
+router.post('/apple', asyncRoute(async (req, res) => {
   const { identityToken, firstName, lastName } = req.body;
   if (typeof identityToken !== 'string' || !identityToken) return res.status(400).json({ error: 'Identity token required' });
   const appleClientId = process.env.VITE_APPLE_CLIENT_ID;
@@ -319,23 +333,25 @@ router.post('/apple', async (req, res) => {
     console.error('Apple auth error:', err.message);
     res.status(401).json({ error: 'Apple authentication failed' });
   }
-});
+}));
 
 // POST /api/auth/forgot-password
-router.post('/forgot-password', async (req, res) => {
-  const { email } = req.body;
-  if (!email) return res.status(400).json({ error: 'Email required' });
+router.post('/forgot-password', asyncRoute(async (req, res) => {
+  const key = text(req.body.email).toLowerCase();
+  if (!key) return res.status(400).json({ error: 'Email required' });
+  if (process.env.NODE_ENV === 'production' && !canEmailCode() && !canPhoneCode())
+    return res.status(503).json({ error: CODES_OFF });
 
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email.toLowerCase().trim());
+  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(key);
   if (!user) return res.status(404).json({ error: 'No account found with this email' });
 
-  const code      = String(Math.floor(100000 + Math.random() * 900000));
+  const code      = newCode();
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-  const key       = email.toLowerCase().trim();
   db.prepare('DELETE FROM otps WHERE identifier = ?').run(key);
   db.prepare('INSERT INTO otps (identifier,code,expires_at) VALUES (?,?,?)').run(key, code, expiresAt);
 
-  const resp = { success: true, phone: user.phone || '' };
+  // Only the last 4 digits: anyone who knows the email address can call this
+  const resp = { success: true, phone: canPhoneCode() ? (user.phone || '').slice(-4) : '' };
   try {
     await deliverOtp({ email: key, phone: user.phone || null, code });
   } catch {
@@ -346,12 +362,12 @@ router.post('/forgot-password', async (req, res) => {
   }
   if (process.env.NODE_ENV !== 'production' && !resp.code) resp.code = code;
   res.json(resp);
-});
+}));
 
 // POST /api/auth/reset-password
 router.post('/reset-password', (req, res) => {
   const { email, code, newPassword } = req.body;
-  if (!email || !code || !newPassword) return res.status(400).json({ error: 'Email, code, and new password required' });
+  if (!text(email) || !code || !newPassword) return res.status(400).json({ error: 'Email, code, and new password required' });
 
   const pwErr = validatePassword(newPassword);
   if (pwErr) return res.status(400).json({ error: pwErr });
@@ -367,13 +383,15 @@ router.post('/reset-password', (req, res) => {
   }
   db.prepare('UPDATE otps SET used=1 WHERE id=?').run(otp.id);
   db.prepare('UPDATE users SET password_hash=? WHERE email=?').run(bcrypt.hashSync(newPassword, 10), key);
+  const user = db.prepare('SELECT id FROM users WHERE email=?').get(key);
+  if (user) revokeAllUserTokens(user.id); // sign out every device
   res.json({ success: true });
 });
 
 // POST /api/auth/change-password
 router.post('/change-password', requireAuth, (req, res) => {
   const { currentPassword, newPassword } = req.body;
-  if (!currentPassword || !newPassword) return res.status(400).json({ error: 'Current and new password required' });
+  if (typeof currentPassword !== 'string' || !currentPassword || !newPassword) return res.status(400).json({ error: 'Current and new password required' });
 
   const pwErr = validatePassword(newPassword);
   if (pwErr) return res.status(400).json({ error: pwErr });
@@ -383,6 +401,7 @@ router.post('/change-password', requireAuth, (req, res) => {
     return res.status(401).json({ error: 'Current password is incorrect' });
 
   db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(bcrypt.hashSync(newPassword, 10), user.id);
+  revokeAllUserTokens(user.id, req.cookies?.[REFRESH_COOKIE]); // sign out every other device
   res.json({ success: true });
 });
 

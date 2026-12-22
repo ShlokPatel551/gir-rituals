@@ -205,7 +205,7 @@ function AdminCustomerOrders() {
                       <span className={`co-status-badge ${status.cls}`}>{status.label}</span>
                     </td>
                     <td className="co-td-center">
-                      <button type="button" className="co-details-btn" onClick={() => navigate(`/admin/orders/${o.id}`)}>Details</button>
+                      <button type="button" className="co-details-btn" onClick={() => navigate(`/admin/orders/${order.id}`)}>Details</button>
                     </td>
                   </tr>
                 );

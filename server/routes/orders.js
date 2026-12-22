@@ -60,6 +60,8 @@ router.post('/checkout/:id/confirm', requireAuth, (req, res) => {
 router.put('/:id/cancel', requireAuth, (req, res) => {
   const o = db.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
   if (!o) return res.status(404).json({ error: 'Not found' });
+  if (['delivered', 'completed', 'cancelled'].includes(o.status))
+    return res.status(409).json({ error: `This order is already ${o.status}` });
   db.prepare('UPDATE orders SET status=? WHERE id=?').run('cancelled', req.params.id);
   notify(req.user.id, 'Order Cancelled', `Your order for "${o.product_name}" has been cancelled. Refund will be processed within 3–5 business days.`, '/orders');
   res.json({ success: true });

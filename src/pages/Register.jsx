@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useApp } from "../context/AppContext";
@@ -6,8 +6,6 @@ import "./Register.css";
 
 const COW_IMG =
   "https://lh3.googleusercontent.com/aida-public/AB6AXuADnrluIjvtXRnONlCsNvry63gTbkT2PRHfk0d3WGtvidNFjcH8Y84557LiNXBcXfrUGfJGuuEdtJzGiDLFPa9FqjLnEJ3CZ0tPBWCfz-d31UL6Nh5JIUTVO4oDA-wcvLzoc4x_kPxcI63K_2p6IWc8blDFXIU78QgeUw2KOjSzNHawtdTh9Exf5iLGPt1YVSPBXzQhTm99vl6tlhmu4xoUh2dmWejr3ikOF1Dsm7zMe2a1XUcO_eFEYxreAPd1nSTlsomKjuPG14jp";
-
-const TOTAL = 4;
 
 const INITIAL = {
   firstName: "", lastName: "", email: "", phone: "",
@@ -146,11 +144,11 @@ function Step3({ form, set }) {
   );
 }
 
-function Step4({ otp, otpRefs, onKey, onKeyDown, onResend, sentCode }) {
+function Step4({ sentTo, otp, otpRefs, onKey, onKeyDown, onResend, sentCode }) {
   return (
     <>
       <h3 className="rr-step-title">Sacred Verification</h3>
-      <p className="rr-step-desc">Enter the 6-digit code sent to your phone to confirm your intent.</p>
+      <p className="rr-step-desc">Enter the 6-digit code sent to {sentTo} to confirm your intent.</p>
 
       <div className="rr-otp-row">
         {otp.map((digit, i) => (
@@ -219,6 +217,17 @@ function Register() {
   const [done, setDone] = useState(false);
   const [registeredUser, setRegisteredUser] = useState(null);
 
+  // Where the code is sent: "phone", "email", or null when the shop has no way to send one yet
+  const [codeBy, setCodeBy] = useState(null);
+  const verified = useRef(""); // a code works only once, so don't ask again if the last step is retried
+
+  useEffect(() => {
+    api.config().then(c => setCodeBy(c.signupCode)).catch(() => {});
+  }, []);
+
+  const total      = codeBy ? 4 : 3;
+  const codeTarget = codeBy === "email" ? form.email.trim().toLowerCase() : form.phone;
+
   const otpRefs = useRef([]);
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }));
 
@@ -253,15 +262,16 @@ function Register() {
 
   async function advance() {
     if (!validate()) return;
+    if (step === 3 && (!codeBy || verified.current === codeTarget)) return createAccount();
     if (step === 3) {
       setLoading(true);
       try {
-        const res = await api.sendOtp(form.phone);
+        const res = await api.sendOtp(codeTarget);
         setSentCode(res.code || "");
         setError("");
         setStep(4);
-      } catch {
-        setError("Failed to send OTP. Please try again.");
+      } catch (err) {
+        setError(err.message || "Failed to send OTP. Please try again.");
       } finally {
         setLoading(false);
       }
@@ -274,10 +284,17 @@ function Register() {
   async function handleOtpSubmit() {
     const code = otp.join("");
     if (code.length < 6) return setError("Enter all 6 digits.");
+    return createAccount(code);
+  }
+
+  async function createAccount(code) {
     setError("");
     setLoading(true);
     try {
-      await api.verifyOtp(form.phone, code);
+      if (code && verified.current !== codeTarget) {
+        await api.verifyOtp(codeTarget, code);
+        verified.current = codeTarget;
+      }
       const billing = { street: form.street, city: form.city, state: form.state, pinCode: form.pinCode };
       const delivery = form.sameAsBilling ? billing : { street: form.deliveryStreet, city: form.deliveryCity, state: form.deliveryState, pinCode: form.deliveryPin };
       const { token, user } = await api.register({
@@ -302,7 +319,7 @@ function Register() {
   async function resendOtp() {
     setError("");
     try {
-      const res = await api.sendOtp(form.phone);
+      const res = await api.sendOtp(codeTarget);
       setSentCode(res.code || "");
       setOtp(["", "", "", "", "", ""]);
       otpRefs.current[0]?.focus();
@@ -355,10 +372,10 @@ function Register() {
           {/* Right form */}
           <div className="rr-right">
             <div className="rr-progress">
-              {Array.from({ length: TOTAL }, (_, i) => (
+              {Array.from({ length: total }, (_, i) => (
                 <div key={i} className={`rr-dot ${i < step ? "rr-dot-active" : ""}`} />
               ))}
-              <span className="rr-progress-label">Step {step} of {TOTAL}</span>
+              <span className="rr-progress-label">Step {step} of {total}</span>
             </div>
 
             {error && <div className="rr-error">{error}</div>}
@@ -371,6 +388,7 @@ function Register() {
               {step === 3 && <Step3 form={form} set={set} />}
               {step === 4 && (
                 <Step4
+                  sentTo={codeTarget}
                   otp={otp}
                   otpRefs={otpRefs}
                   onKey={handleOtpKey}
@@ -394,7 +412,7 @@ function Register() {
                 disabled={loading}
                 onClick={step === 4 ? handleOtpSubmit : advance}
               >
-                {loading ? "Please wait…" : step === 4 ? "Complete Ritual" : "Continue Ritual"}
+                {loading ? "Please wait…" : step === total ? "Complete Ritual" : "Continue Ritual"}
               </button>
             </div>
 

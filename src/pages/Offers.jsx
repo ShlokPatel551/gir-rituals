@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
+import { formatDate, offerEnd } from "../lib/format";
 import "./Offers.css";
 
 /* ── Lifestyle images per offer id ──────────────────────────────────────── */
@@ -36,7 +37,9 @@ function useCountdown(targetMs) {
 
 function cardTimeLeft(validUntil, upcoming) {
   if (upcoming) return "Coming Soon";
-  const diff = new Date(validUntil) - Date.now();
+  const end = offerEnd(validUntil);
+  if (!end) return "Limited time";
+  const diff = end - Date.now();
   if (diff <= 0) return "Expired";
   const days = Math.floor(diff / 86_400_000);
   const hours = Math.floor((diff % 86_400_000) / 3_600_000);
@@ -55,9 +58,9 @@ function Offers() {
 
   // The banner shows the current offer that ends soonest
   const hero = offers
-    .filter(o => !o.upcoming && new Date(o.validUntil) > new Date())
-    .sort((a, b) => new Date(a.validUntil) - new Date(b.validUntil))[0];
-  const heroCountdown = useCountdown(hero ? new Date(hero.validUntil).getTime() : 0);
+    .filter(o => !o.upcoming && offerEnd(o.validUntil) > new Date())
+    .sort((a, b) => offerEnd(a.validUntil) - offerEnd(b.validUntil))[0];
+  const heroCountdown = useCountdown(hero ? offerEnd(hero.validUntil).getTime() : 0);
 
   const handleCopy = (code, e) => {
     e.preventDefault();
@@ -129,7 +132,8 @@ function Offers() {
         )}
         <div className="of-cards-grid">
           {filtered.map(o => {
-            const expired = !o.upcoming && new Date(o.validUntil) < new Date();
+            const end     = offerEnd(o.validUntil);
+            const expired = !o.upcoming && !!end && end < new Date();
             const img    = OFFER_IMGS[o.id];
             const badge  = OFFER_BADGES[o.id];
             const tLeft  = cardTimeLeft(o.validUntil, o.upcoming);
@@ -141,7 +145,8 @@ function Offers() {
                 className={`of-card${expired ? " of-card-expired" : ""}`}
               >
                 {/* Image + overlays */}
-                <div className="of-card-img-wrap">
+                <div className="of-card-img-wrap" style={img ? undefined : { background: o.headerColor }}>
+                  {!img && <span className="material-symbols-outlined of-card-icon" aria-hidden="true">{o.icon}</span>}
                   {img && (
                     <img
                       src={img}
@@ -210,12 +215,13 @@ function OfferDetail() {
   const { id } = useParams();
   const { offers } = useApp();
   const { showToast } = useToast();
-  const offer = offers.find(o => o.id === id);
+  const offer = offers.find(o => String(o.id) === id);
 
   if (!offer) return <p style={{ padding: "1.5rem" }}>Offer not found.</p>;
 
-  const expired  = !offer.upcoming && new Date(offer.validUntil) < new Date();
-  const days     = Math.ceil((new Date(offer.validUntil) - Date.now()) / 86_400_000);
+  const end      = offerEnd(offer.validUntil);
+  const expired  = !offer.upcoming && !!end && end < new Date();
+  const days     = end ? Math.ceil((end - Date.now()) / 86_400_000) : Infinity;
   const img      = OFFER_IMGS[offer.id];
 
   const handleCopy = () => {
@@ -255,10 +261,10 @@ function OfferDetail() {
           {expired
             ? "This offer has expired."
             : offer.upcoming
-            ? `⏰ Starts in ${days} days — Save the date!`
+            ? `⏰ ${offer.startDate ? `Starts on ${formatDate(offer.startDate)}` : "Coming soon"} — Save the date!`
             : days <= 7
-            ? `⚠️ Ends in ${days} days — Hurry!`
-            : `✅ Valid until ${offer.validUntil}`}
+            ? `⚠️ ${days <= 1 ? "Ends today" : `Ends in ${days} days`} — Hurry!`
+            : end ? `✅ Valid until ${formatDate(offer.validUntil)}` : "✅ Available for a limited time"}
         </div>
 
         {offer.promoCode && !expired && !offer.upcoming && (

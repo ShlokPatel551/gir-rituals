@@ -28,10 +28,20 @@ function paginate(req) {
   return { limit, offset, page };
 }
 
+const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v)) && new Date(v).toISOString().startsWith(v);
+
+/** Name of the first field that was filled in with something other than a number of 0 or more. */
+const invalidNumber = (body, fields) => fields.find(f => {
+  const v = body[f];
+  return v !== undefined && v !== null && v !== '' && !(Number(v) >= 0 && Number.isFinite(Number(v)));
+});
+
 // ── Auth ──────────────────────────────────────────────────────────
 router.post('/login', (req, res) => {
   const { email, password } = req.body;
-  const u = db.prepare('SELECT * FROM users WHERE email=? AND is_admin=1').get(email?.toLowerCase());
+  if (typeof email !== 'string' || typeof password !== 'string')
+    return res.status(400).json({ error: 'Email and password required' });
+  const u = db.prepare('SELECT * FROM users WHERE email=? AND is_admin=1').get(email.toLowerCase().trim());
   if (!u || !bcrypt.compareSync(password, u.password_hash))
     return res.status(401).json({ error: 'Invalid credentials' });
 
@@ -244,8 +254,10 @@ router.get('/refunds', requireAdmin, (req, res) => {
 // ── Auto-billing: generate bills for a period ─────────────────────
 router.post('/billing/generate', requireAdmin, requireAdminRole('owner', 'manager'), (req, res) => {
   const { period } = req.body;
-  if (!period || !/^\d{4}-\d{2}$/.test(period))
+  if (typeof period !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period))
     return res.status(400).json({ error: 'period must be YYYY-MM (e.g. 2026-07)' });
+  if (period > indiaDate().slice(0, 7))
+    return res.status(400).json({ error: 'That month has not started yet' });
 
   const result = generateBillsForPeriod(period);
   res.json(result);
@@ -281,14 +293,15 @@ router.get('/team', requireAdmin, requireAdminRole('owner'), (req, res) => {
 
 // POST /api/admin/team — create a new admin user
 router.post('/team', requireAdmin, requireAdminRole('owner'), (req, res) => {
-  const { firstName, lastName, email, password, adminRole = 'manager' } = req.body;
-  if (!firstName || !email || !password) return res.status(400).json({ error: 'firstName, email, and password are required' });
+  const { firstName, lastName, password, adminRole = 'manager' } = req.body;
+  const email = typeof req.body.email === 'string' ? req.body.email.toLowerCase().trim() : '';
+  if (typeof firstName !== 'string' || !firstName.trim() || !email || typeof password !== 'string') return res.status(400).json({ error: 'firstName, email, and password are required' });
   if (!VALID_ROLES.includes(adminRole)) return res.status(400).json({ error: 'Invalid role' });
 
   const pwErr = password.length < 8 ? 'Password must be at least 8 characters' : null;
   if (pwErr) return res.status(400).json({ error: pwErr });
 
-  if (db.prepare('SELECT id FROM users WHERE email=?').get(email.toLowerCase()))
+  if (db.prepare('SELECT id FROM users WHERE email=?').get(email))
     return res.status(409).json({ error: 'Email already registered' });
 
   const chars    = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -297,7 +310,7 @@ router.post('/team', requireAdmin, requireAdminRole('owner'), (req, res) => {
 
   const { lastInsertRowid: uid } = db.prepare(
     'INSERT INTO users (client_id,first_name,last_name,email,phone,password_hash,is_admin,role,admin_role) VALUES (?,?,?,?,?,?,1,?,?)'
-  ).run(clientId, firstName, lastName || '', email.toLowerCase().trim(), '', hash, 'admin', adminRole);
+  ).run(clientId, firstName, lastName || '', email, '', hash, 'admin', adminRole);
 
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(uid);
   res.status(201).json({
@@ -332,6 +345,7 @@ router.delete('/team/:id', requireAdmin, requireAdminRole('owner'), (req, res) =
 // ── Deliveries ────────────────────────────────────────────────────
 router.get('/deliveries', requireAdmin, (req, res) => {
   const date = req.query.date || indiaDate();
+  if (!isDay(date)) return res.status(400).json({ error: 'date must be YYYY-MM-DD' });
 
   // All active/paused subscriptions with customer + product + address
   const subs = db.prepare(`
@@ -417,6 +431,7 @@ router.put('/deliveries/status', requireAdmin, (req, res) => {
   const { subscriptionId, date, status } = req.body;
   if (!subscriptionId || !date || !status)
     return res.status(400).json({ error: 'subscriptionId, date, and status are required' });
+  if (!isDay(date)) return res.status(400).json({ error: 'date must be YYYY-MM-DD' });
 
   const VALID_STATUSES = ['pending', 'delivered', 'paused'];
   if (!VALID_STATUSES.includes(status))
@@ -452,11 +467,13 @@ router.get('/settings', requireAdminRole('owner'), (req, res) => {
   const rows = db.prepare('SELECT key, value FROM app_settings').all();
   const out  = {};
   rows.forEach(r => { out[r.key] = r.value; });
-  if (out.twilio_auth_token) out.twilio_auth_token = '••••••••';
+  for (const k of ['twilio_auth_token', 'msg91_auth_key']) if (out[k]) out[k] = '••••••••';
   res.json(out);
 });
 
 router.put('/settings', requireAdminRole('owner'), (req, res) => {
+  const badRate = ['gst_cgst', 'gst_sgst', 'gst_igst'].find(k => invalidNumber(req.body, [k]) || Number(req.body[k]) > 100);
+  if (badRate) return res.status(400).json({ error: 'GST rates must be between 0 and 100' });
   const upsert = db.prepare(`
     INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
@@ -484,7 +501,7 @@ function offerRow(r) {
     endDate:      r.end_date   || '',
     maxOrders:    r.max_orders,
     orderType:    r.order_type,
-    status:       r.status,
+    status:       promoStatus(r),
     headerColor:  r.header_color || '#2d6a4f',
     icon:         r.icon || 'local_activity',
     ordersPlaced: r.orders_placed,
@@ -494,10 +511,8 @@ function offerRow(r) {
 
 router.get('/offers', requireAdmin, (req, res) => {
   const { status } = req.query;
-  const rows = status && status !== 'all'
-    ? db.prepare('SELECT * FROM admin_offers WHERE status=? ORDER BY created_at DESC').all(status)
-    : db.prepare('SELECT * FROM admin_offers ORDER BY created_at DESC').all();
-  res.json(rows.map(offerRow));
+  const rows = db.prepare('SELECT * FROM admin_offers ORDER BY created_at DESC').all().map(offerRow);
+  res.json(status && status !== 'all' ? rows.filter(r => r.status === status) : rows);
 });
 
 router.post('/offers', requireAdmin, (req, res) => {
@@ -596,7 +611,7 @@ function bannerRow(r) {
     endDate:      r.end_date   || '',
     linkTo:       r.link_to    || '',
     displayOrder: r.display_order,
-    status:       r.status,
+    status:       promoStatus(r),
     impressions:  r.impressions,
     taps:         r.taps,
     ctr,
@@ -606,10 +621,8 @@ function bannerRow(r) {
 
 router.get('/banners', requireAdmin, (req, res) => {
   const { status } = req.query;
-  const rows = status && status !== 'all'
-    ? db.prepare('SELECT * FROM admin_banners WHERE status=? ORDER BY display_order ASC, created_at DESC').all(status)
-    : db.prepare('SELECT * FROM admin_banners ORDER BY display_order ASC, created_at DESC').all();
-  res.json(rows.map(bannerRow));
+  const rows = db.prepare('SELECT * FROM admin_banners ORDER BY display_order ASC, created_at DESC').all().map(bannerRow);
+  res.json(status && status !== 'all' ? rows.filter(r => r.status === status) : rows);
 });
 
 router.post('/banners', requireAdmin, (req, res) => {
@@ -718,6 +731,8 @@ router.get('/products', requireAdmin, (req, res) => {
 router.post('/products', requireAdmin, requireAdminRole('owner', 'manager'), (req, res) => {
   const { name, category, price, buyOncePrice, unit, image, description, benefits, openingStock, lowStockThreshold, shelfLifeDays, status } = req.body;
   if (!name || !price || !unit) return res.status(400).json({ error: 'name, price, and unit are required' });
+  const badNumber = invalidNumber(req.body, ['price', 'buyOncePrice', 'openingStock', 'stockQty', 'lowStockThreshold', 'shelfLifeDays']);
+  if (badNumber) return res.status(400).json({ error: `${badNumber} must be a number, 0 or more` });
 
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const id    = 'PRD-' + Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
@@ -750,6 +765,8 @@ router.post('/products', requireAdmin, requireAdminRole('owner', 'manager'), (re
 router.put('/products/:id', requireAdmin, requireAdminRole('owner', 'manager'), (req, res) => {
   const p = db.prepare('SELECT * FROM products WHERE id=?').get(req.params.id);
   if (!p) return res.status(404).json({ error: 'Product not found' });
+  const badNumber = invalidNumber(req.body, ['price', 'buyOncePrice', 'openingStock', 'stockQty', 'lowStockThreshold', 'shelfLifeDays']);
+  if (badNumber) return res.status(400).json({ error: `${badNumber} must be a number, 0 or more` });
 
   const { name, category, price, buyOncePrice, unit, image, description, benefits, stockQty, lowStockThreshold, shelfLifeDays, status } = req.body;
   const resolvedStatus = status ?? p.status;
@@ -803,6 +820,8 @@ router.post('/customers/:id/bills', requireAdmin, (req, res) => {
 
   const { period, amount, dueDate, items } = req.body;
   if (!period || !amount) return res.status(400).json({ error: 'period and amount are required' });
+  if (!(Number(amount) > 0) || !Number.isFinite(Number(amount))) return res.status(400).json({ error: 'amount must be more than 0' });
+  if (dueDate && !isDay(dueDate)) return res.status(400).json({ error: 'dueDate must be YYYY-MM-DD' });
 
   const id = `BILL-${Date.now()}-${c.id}`;
   db.prepare('INSERT INTO bills (id, user_id, period, amount, status, due_date) VALUES (?,?,?,?,?,?)')
@@ -848,17 +867,20 @@ router.patch('/subscriptions/:id', requireAdmin, (req, res) => {
 import { sendCommsMessage, sendBroadcast, CHANNELS_STATUS } from '../lib/comms-send.js';
 import { generateBillsForPeriod } from '../lib/autoBilling.js';
 import { invalidateCredCache } from '../lib/credentials.js';
+import { asyncRoute } from '../lib/asyncRoute.js';
+import { promoStatus } from '../lib/promoStatus.js';
+import { webhookKey } from '../lib/webhookKey.js';
 
 // ── Comms: channel status ─────────────────────────────────────────
-router.get('/comms/status', requireAdmin, (req, res) => {
+router.get('/comms/status', requireAdminRole('owner'), (req, res) => {
   const baseUrl = process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3001}`;
   res.json({
     channels: CHANNELS_STATUS,
     webhooks: {
-      twilio:  `${baseUrl}/api/webhooks/whatsapp/twilio`,
-      msg91:   `${baseUrl}/api/webhooks/whatsapp/msg91`,
-      gupshup: `${baseUrl}/api/webhooks/whatsapp/gupshup`,
-      email:   `${baseUrl}/api/webhooks/email`,
+      twilio:  `${baseUrl}/api/webhooks/whatsapp/twilio?key=${webhookKey()}`,
+      msg91:   `${baseUrl}/api/webhooks/whatsapp/msg91?key=${webhookKey()}`,
+      gupshup: `${baseUrl}/api/webhooks/whatsapp/gupshup?key=${webhookKey()}`,
+      email:   `${baseUrl}/api/webhooks/email?key=${webhookKey()}`,
     },
     imap: {
       enabled: !!(process.env.SMTP_USER && process.env.SMTP_PASS),
@@ -888,9 +910,9 @@ router.get('/comms/conversations/:id', requireAdmin, (req, res) => {
   res.json({ conversation: conv, messages: msgs });
 });
 
-router.post('/comms/conversations/:id/messages', requireAdmin, async (req, res) => {
+router.post('/comms/conversations/:id/messages', requireAdmin, asyncRoute(async (req, res) => {
   const { body } = req.body;
-  if (!body?.trim()) return res.status(400).json({ error: 'body required' });
+  if (typeof body !== 'string' || !body.trim()) return res.status(400).json({ error: 'body required' });
 
   const conv = db.prepare(`
     SELECT c.*, u.id AS user_id, u.phone, u.email AS customer_email
@@ -901,11 +923,11 @@ router.post('/comms/conversations/:id/messages', requireAdmin, async (req, res) 
   if (!conv) return res.status(404).json({ error: 'Not found' });
 
   const now = new Date().toISOString();
-  let deliveryStatus = 'sent';
+  let deliveryStatus = 'failed'; // until a channel accepts it
 
   // Attempt real delivery
   try {
-    const to = conv.channel === 'email' ? conv.customer_email : conv.phone;
+    const to = conv.channel === 'email' ? conv.customer_email : conv.phone || conv.client_id.match(/^wa_(\d+)$/)?.[1];
     if (conv.channel === 'website') {
       // Website messages are answered in the customer's notifications
       if (conv.user_id) {
@@ -926,7 +948,7 @@ router.post('/comms/conversations/:id/messages', requireAdmin, async (req, res) 
   ).run(req.params.id, 'out', body.trim(), deliveryStatus, now);
   db.prepare('UPDATE comms_conversations SET last_message=?, last_at=?, unread_count=0 WHERE id=?').run(body.trim(), now, req.params.id);
   res.json({ id: r.lastInsertRowid, conversation_id: Number(req.params.id), direction: 'out', body: body.trim(), status: deliveryStatus, sent_at: now });
-});
+}));
 
 // ── Comms: Broadcasts ─────────────────────────────────────────────
 router.get('/comms/broadcasts', requireAdmin, (req, res) => {
@@ -934,9 +956,13 @@ router.get('/comms/broadcasts', requireAdmin, (req, res) => {
   res.json({ rows });
 });
 
-router.post('/comms/broadcasts', requireAdmin, async (req, res) => {
+router.post('/comms/broadcasts', requireAdmin, (req, res) => {
   const { title, body, channel = 'whatsapp', segment = 'all' } = req.body;
-  if (!title?.trim() || !body?.trim()) return res.status(400).json({ error: 'title and body required' });
+  if (typeof title !== 'string' || !title.trim() || typeof body !== 'string' || !body.trim())
+    return res.status(400).json({ error: 'title and body required' });
+  if (!['whatsapp', 'sms', 'email'].includes(channel)) return res.status(400).json({ error: 'Unknown channel' });
+  if (CHANNELS_STATUS[channel] === 'disabled')
+    return res.status(503).json({ error: `${{ whatsapp: 'WhatsApp', sms: 'SMS', email: 'Email' }[channel]} is not connected yet, so nothing was sent` });
 
   // Build recipient list
   let users = [];
@@ -958,25 +984,29 @@ router.post('/comms/broadcasts', requireAdmin, async (req, res) => {
     ).all();
   }
 
-  const now = new Date().toISOString();
-  const r = db.prepare(
-    'INSERT INTO comms_broadcasts (title, body, channel, segment, recipient_count, status, sent_at, created_by) VALUES (?,?,?,?,?,?,?,?)'
-  ).run(title.trim(), body.trim(), channel, segment, users.length, 'sent', now, req.user?.name || 'Admin');
-
-  // Fire-and-forget delivery (don't block the response)
   const recipients = users.map(u => ({
     to:      channel === 'email' ? u.email : u.phone,
     subject: title.trim(),
   })).filter(r => r.to);
+  if (recipients.length === 0) return res.status(400).json({ error: 'No customers in this group can be reached on this channel' });
 
-  if (recipients.length > 0) {
-    sendBroadcast({ channel, body: body.trim(), recipients })
-      .catch(err => console.warn('[comms] broadcast error:', err.message));
-  }
+  const now = new Date().toISOString();
+  const r = db.prepare(
+    'INSERT INTO comms_broadcasts (title, body, channel, segment, recipient_count, status, sent_at, created_by) VALUES (?,?,?,?,?,?,?,?)'
+  ).run(title.trim(), body.trim(), channel, segment, recipients.length, 'sent', now, req.user?.name || 'Admin');
+
+  // Fire-and-forget delivery (don't block the response)
+  sendBroadcast({ channel, body: body.trim(), recipients })
+    .then(({ sent, errors }) => {
+      if (errors.length === 0) return;
+      console.warn(`[comms] broadcast ${r.lastInsertRowid}: ${errors.length} not delivered, first: ${errors[0].error}`);
+      db.prepare('UPDATE comms_broadcasts SET recipient_count=?, status=? WHERE id=?').run(sent, sent ? 'partial' : 'failed', r.lastInsertRowid);
+    })
+    .catch(err => console.warn('[comms] broadcast error:', err.message));
 
   res.status(201).json({
     id: r.lastInsertRowid, title: title.trim(), body: body.trim(),
-    channel, segment, recipient_count: users.length, status: 'sent', sent_at: now, created_at: now,
+    channel, segment, recipient_count: recipients.length, status: 'sent', sent_at: now, created_at: now,
   });
 });
 
@@ -988,7 +1018,7 @@ router.get('/comms/team', requireAdmin, (req, res) => {
 
 router.post('/comms/team', requireAdmin, (req, res) => {
   const { body } = req.body;
-  if (!body?.trim()) return res.status(400).json({ error: 'body required' });
+  if (typeof body !== 'string' || !body.trim()) return res.status(400).json({ error: 'body required' });
   const now = new Date().toISOString();
   const name = req.user?.name || 'Admin';
   const role = req.user?.adminRole || 'owner';

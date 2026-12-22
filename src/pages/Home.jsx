@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
-import { formatDate, indiaDate, rupees } from "../lib/format";
+import { formatDate, indiaDate, offerEnd, rupees } from "../lib/format";
 import "./Home.css";
 
 /* ── Lifestyle images (AIDA-generated, same palette as reference design) ── */
@@ -257,7 +257,7 @@ function Home() {
               const badge = offer.origPrice && offer.offerPrice
                 ? `Save ₹${Math.round(offer.origPrice - offer.offerPrice)}`
                 : 'OFFER';
-              const end   = offer.validUntil ? new Date(offer.validUntil) : null;
+              const end   = offerEnd(offer.validUntil);
               const diff  = end ? end - Date.now() : null;
               const expiresLabel = offer.upcoming ? 'Coming Soon'
                 : diff === null ? 'Limited time'
