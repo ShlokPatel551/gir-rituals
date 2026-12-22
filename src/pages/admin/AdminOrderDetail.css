@@ -62,11 +62,11 @@
 
 .od-action-primary {
   border: none;
-  background: var(--admin-primary-container, #5A3B22);
+  background: var(--admin-primary);
   color: #fff;
 }
 
-.od-action-primary:hover { opacity: 0.9; background: var(--admin-primary-container, #5A3B22); }
+.od-action-primary:hover { opacity: 0.9; background: var(--admin-primary); }
 
 /* ── KPI bento grid ── */
 .od-kpi-grid {

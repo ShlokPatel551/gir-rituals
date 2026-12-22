@@ -21,18 +21,34 @@ router.get('/profile', requireAuth, (req, res) => {
   });
 });
 
+// Only the sections that are sent are updated.
 router.put('/profile', requireAuth, (req, res) => {
-  const { firstName, lastName, phone, billingAddress, deliveryAddress } = req.body;
-  db.prepare('UPDATE users SET first_name=?,last_name=?,phone=? WHERE id=?').run(firstName, lastName, phone, req.user.id);
+  const { firstName, lastName, phone } = req.body;
+  const text = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
-  function upsertAddress(type, addr) {
-    if (!addr) return;
-    const ex = db.prepare('SELECT id FROM addresses WHERE user_id=? AND type=?').get(req.user.id, type);
-    if (ex) db.prepare('UPDATE addresses SET street=?,city=?,state=?,pin_code=? WHERE id=?').run(addr.street, addr.city, addr.state, addr.pinCode, ex.id);
-    else     db.prepare('INSERT INTO addresses (user_id,type,street,city,state,pin_code) VALUES (?,?,?,?,?,?)').run(req.user.id, type, addr.street, addr.city, addr.state, addr.pinCode);
+  if (firstName !== undefined || lastName !== undefined || phone !== undefined) {
+    if (!text(firstName) || !text(lastName)) return res.status(400).json({ error: 'First and last name are required' });
+    if (!/^\+?[\d\s-]{10,16}$/.test(text(phone))) return res.status(400).json({ error: 'Enter a valid phone number' });
   }
-  upsertAddress('billing',  billingAddress);
-  upsertAddress('delivery', deliveryAddress);
+  const addresses = [];
+  for (const type of ['billing', 'delivery']) {
+    const raw = req.body[`${type}Address`];
+    if (!raw) continue;
+    const a = { street: text(raw.street), city: text(raw.city), state: text(raw.state), pinCode: text(raw.pinCode) };
+    if (!a.street || !a.city || !a.state) return res.status(400).json({ error: 'Street, city and state are required' });
+    if (!/^\d{6}$/.test(a.pinCode)) return res.status(400).json({ error: 'PIN code must be 6 digits' });
+    addresses.push([type, a]);
+  }
+
+  db.transaction(() => {
+    if (firstName !== undefined)
+      db.prepare('UPDATE users SET first_name=?,last_name=?,phone=? WHERE id=?').run(text(firstName, 60), text(lastName, 60), text(phone), req.user.id);
+    for (const [type, a] of addresses) {
+      const ex = db.prepare('SELECT id FROM addresses WHERE user_id=? AND type=?').get(req.user.id, type);
+      if (ex) db.prepare('UPDATE addresses SET street=?,city=?,state=?,pin_code=? WHERE id=?').run(a.street, a.city, a.state, a.pinCode, ex.id);
+      else    db.prepare('INSERT INTO addresses (user_id,type,street,city,state,pin_code) VALUES (?,?,?,?,?,?)').run(req.user.id, type, a.street, a.city, a.state, a.pinCode);
+    }
+  })();
   res.json({ success: true });
 });
 

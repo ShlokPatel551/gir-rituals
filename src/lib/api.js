@@ -72,6 +72,7 @@ export const api = {
   logout:          ()                             => request('/auth/logout',           { method: 'POST' }),
   sendOtp:         (identifier)                   => request('/auth/otp/send',         { method: 'POST', body: { identifier } }),
   verifyOtp:       (identifier, code)             => request('/auth/otp/verify',       { method: 'POST', body: { identifier, code } }),
+  config:          ()                             => request('/config'),
   googleAuth:      (accessToken)                  => request('/auth/google',           { method: 'POST', body: { accessToken } }),
   appleAuth:       (identityToken, firstName, lastName) => request('/auth/apple', { method: 'POST', body: { identityToken, firstName, lastName } }),
   forgotPassword:  (email)                        => request('/auth/forgot-password',  { method: 'POST', body: { email } }),
@@ -92,6 +93,9 @@ export const api = {
   addPaymentMethod:  (data)  => request('/user/payment-methods',              { method: 'POST',   body: data }),
   deletePaymentMethod: (id)  => request(`/user/payment-methods/${id}`,        { method: 'DELETE' }),
   setDefaultPaymentMethod: (id) => request(`/user/payment-methods/${id}/default`, { method: 'PUT' }),
+
+  // Contact form and feedback
+  sendSupportMessage: (subject, message) => request('/support', { method: 'POST', body: { subject, message } }),
 
   // Bills
   getBills: ()         => request('/bills'),
@@ -132,11 +136,15 @@ export const api = {
   adminCustomer:  (id)          => request(`/admin/customers/${id}`),
 
   // Admin — orders
-  adminOrders: (page, limit) => request(`/admin/orders?page=${page||1}&limit=${limit||50}`),
+  adminOrders: (page, limit, status) => request(`/admin/orders?page=${page||1}&limit=${limit||50}${status ? `&status=${status}` : ''}`),
+  adminOrder:          (id)         => request(`/admin/orders/${encodeURIComponent(id)}`),
+  adminSetOrderStatus: (id, status) => request(`/admin/orders/${encodeURIComponent(id)}/status`, { method: 'PUT', body: { status } }),
 
   // Admin — billing
   adminBilling:        (page, limit) => request(`/admin/billing?page=${page||1}&limit=${limit||50}`),
   adminGenerateBills:  (period)      => request('/admin/billing/generate', { method: 'POST', body: { period } }),
+
+  adminMarkBillPaid:   (id)          => request(`/admin/bills/${encodeURIComponent(id)}/mark-paid`, { method: 'POST' }),
 
   // Admin — finance
   adminFinance: () => request('/admin/finance'),

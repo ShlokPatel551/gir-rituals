@@ -12,7 +12,7 @@ const BANNER_SLIDES = [
     eyebrow: "SEASONAL RITUALS",
     title: "Bilona Ghee: Infused with Ancient Vedic Wisdom",
     cta: "Discover the Process",
-    linkType: "product", linkId: "ghee",
+    linkType: "page", linkId: "/about",
   },
   {
     id: "b2",
@@ -60,7 +60,7 @@ function ProductThumb({ productId, emoji, className }) {
 
 function Home() {
   const navigate = useNavigate();
-  const { rituals, togglePause, addExtra, products, offers, banners, user } = useApp();
+  const { rituals, togglePause, addToCart, products, offers, banners, user, favourites, toggleFavourite } = useApp();
   const { showToast } = useToast();
 
   const [bannerIdx, setBannerIdx] = useState(0);
@@ -79,7 +79,8 @@ function Home() {
   const slide = BANNER_SLIDES[bannerIdx];
 
   const handleBannerClick = () => {
-    if (slide.linkType === "offer") navigate(`/offers/${slide.linkId}`);
+    if (slide.linkType === "page") navigate(slide.linkId);
+    else if (slide.linkType === "offer") navigate(`/offers/${slide.linkId}`);
     else navigate(`/products/${slide.linkId}`);
   };
 
@@ -90,10 +91,15 @@ function Home() {
   };
 
   const confirmExtra = () => {
-    addExtra(extraProduct, extraQty);
-    setExtraModal(false);
     const p = products.find(x => x.id === extraProduct);
-    showToast(`Extra ${p?.name} added!`);
+    if (!p || !Number.isInteger(extraQty) || extraQty < 1 || extraQty > 100) {
+      showToast("Choose a product and a quantity from 1 to 100.", "error");
+      return;
+    }
+    addToCart(p.id, extraQty);
+    setExtraModal(false);
+    showToast(`Extra ${p.name} added to your cart.`);
+    navigate("/cart");
   };
 
   const activeRitual = rituals.find(r => r.status !== "Paused" && r.status !== "Cancelled");
@@ -185,7 +191,7 @@ function Home() {
               <div className="h-progress-fill" style={{ width: "66%" }} />
             </div>
             <Link to="/bills" className="h-mem-link">
-              View Plan Details
+              View My Bills
               <span className="material-symbols-outlined">arrow_forward</span>
             </Link>
             <div className="h-mem-glow" />
@@ -255,7 +261,7 @@ function Home() {
                 : diff < 86_400_000 ? 'Ends today'
                 : `Ends in ${Math.floor(diff / 86_400_000)}d`;
               return (
-                <Link key={offer.id} to="/offers" className="h-offer-chip">
+                <Link key={offer.id} to={`/offers/${offer.id}`} className="h-offer-chip">
                   <div className="h-offer-chip-hdr" style={{ background: color }}>
                     <span className="h-offer-chip-deal">{deal}</span>
                     <span className="material-symbols-outlined h-offer-chip-emoji" style={{ fontSize: 18 }}>{offer.icon || 'local_activity'}</span>
@@ -388,10 +394,14 @@ function Home() {
                 <button
                   type="button"
                   className="h-fav-btn"
-                  onClick={e => e.preventDefault()}
-                  aria-label="Favourite"
+                  onClick={e => {
+                    e.preventDefault();
+                    toggleFavourite(p.id);
+                    showToast(favourites.includes(p.id) ? `${p.name} removed from favourites.` : `${p.name} added to favourites!`);
+                  }}
+                  aria-label={favourites.includes(p.id) ? "Remove from favourites" : "Add to favourites"}
                 >
-                  <span className="material-symbols-outlined">favorite</span>
+                  <span className="material-symbols-outlined" style={favourites.includes(p.id) ? { fontVariationSettings: "'FILL' 1" } : undefined}>favorite</span>
                 </button>
               </div>
               <div className="h-product-body">
@@ -424,7 +434,7 @@ function Home() {
       {extraModal && (
         <div className="modal-overlay" onClick={() => setExtraModal(false)}>
           <div className="modal-sheet" onClick={e => e.stopPropagation()}>
-            <h3>Add Extra for Today</h3>
+            <h3>Order Extra</h3>
             <div className="form-group" style={{ marginTop: "1rem" }}>
               <label>Product</label>
               <select value={extraProduct} onChange={e => setExtraProduct(e.target.value)}>
@@ -441,7 +451,7 @@ function Home() {
               />
             </div>
             <button type="button" className="btn btn-primary" onClick={confirmExtra}>
-              Confirm
+              Add to Cart
             </button>
           </div>
         </div>

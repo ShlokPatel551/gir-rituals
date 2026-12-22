@@ -121,12 +121,6 @@ function AppProvider({ children }) {
     });
   }, []);
 
-  const addExtra = useCallback((productId, qty) => {
-    const product = products.find(p => p.id === productId);
-    if (!product) return;
-    setRituals(prev => [...prev, { id: `extra-${Date.now()}`, productId, quantity: qty, status: "Extra" }]);
-  }, [products]);
-
   const persistCart = (next) => {
     try { localStorage.setItem('gir_cart', JSON.stringify(next)); } catch {}
   };
@@ -227,6 +221,11 @@ function AppProvider({ children }) {
     }
   }, []);
 
+  const updateProfile = useCallback(async (changes) => {
+    await api.updateProfile(changes);
+    setUser(prev => ({ ...prev, ...changes }));
+  }, []);
+
   const cartCount = cart.reduce((sum, c) => sum + c.quantity, 0);
   const cartTotal = cart.reduce((sum, c) => {
     const p = products.find(x => x.id === c.productId);
@@ -254,7 +253,6 @@ function AppProvider({ children }) {
     logout,
     register,
     togglePause,
-    addExtra,
     addToCart,
     updateCartQty,
     setCartDeliveryType,
@@ -267,6 +265,7 @@ function AppProvider({ children }) {
     removePaymentMethod,
     setDefaultPaymentMethod,
     createRitual,
+    updateProfile,
     clearCart,
     cartCount,
     cartTotal,
@@ -274,10 +273,10 @@ function AppProvider({ children }) {
   }), [
     authReady, session, user, products, offers, banners, orders, rituals, cart, favourites, bills,
     notifications, pausedToday, statementEntries, paymentMethods,
-    login, logout, register, togglePause, addExtra, addToCart, updateCartQty, setCartDeliveryType,
+    login, logout, register, togglePause, addToCart, updateCartQty, setCartDeliveryType,
     removeFromCart, toggleFavourite, markAllNotificationsRead, markNotificationRead,
     cancelOrder, addPaymentMethod, removePaymentMethod,
-    setDefaultPaymentMethod, createRitual, clearCart, cartCount, cartTotal, loadUserData,
+    setDefaultPaymentMethod, createRitual, updateProfile, clearCart, cartCount, cartTotal, loadUserData,
   ]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

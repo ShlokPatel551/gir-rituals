@@ -8,7 +8,7 @@
 /* ── Production hub strip ── */
 .pd-hub-strip {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.875rem;
 }
 @media (max-width: 768px) {
@@ -98,7 +98,7 @@
   gap: 0.625rem;
   padding: 0.75rem 1.25rem;
   background: var(--admin-primary-container);
-  color: var(--admin-primary-fixed);
+  color: var(--admin-on-primary-container);
   border-radius: 0.625rem;
   font-family: var(--admin-font-body);
   font-size: 0.875rem;
@@ -315,7 +315,7 @@
   line-height: 1.3;
 }
 
-.pd-val-income { color: var(--admin-primary-container); }
+.pd-val-income { color: var(--admin-primary); }
 .pd-val-warn   { color: #3f1d00; }
 
 .pd-stat-trend {
@@ -446,7 +446,7 @@
 /* Highlighted card (Cow Milk — dark green) */
 .pd-card-hl {
   position: relative;
-  background: var(--admin-primary-container);
+  background: var(--admin-primary);
   border-radius: 0.75rem;
   padding: 1.25rem;
   box-shadow: 0 8px 24px rgba(90, 59, 34, 0.22);
@@ -484,7 +484,7 @@
 
 .pd-card-hl-icon {
   font-size: 24px;
-  color: #3f6653;
+  color: var(--admin-primary-fixed);
 }
 
 .pd-card-hl-badge {
@@ -513,7 +513,7 @@
   gap: 0.125rem;
   font-family: var(--admin-font-body);
   font-size: 0.875rem;
-  color: var(--admin-on-primary-container);
+  color: var(--admin-primary-fixed);
 }
 .pd-card-hl-stats p { margin: 0; }
 .pd-card-hl-stats span { color: #fff; font-weight: 600; }

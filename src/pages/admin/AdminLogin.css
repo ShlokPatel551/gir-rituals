@@ -327,7 +327,7 @@
 }
 
 .admin-btn-primary:hover:not(:disabled) {
-  background: var(--admin-primary-container);
+  background: #5A3B22;
 }
 
 .admin-btn-primary:active:not(:disabled) {
@@ -492,7 +492,7 @@
 }
 
 .admin-resend-btn:hover:not(.admin-resend-disabled) {
-  color: var(--admin-primary-container);
+  color: var(--admin-primary);
 }
 
 .admin-resend-disabled {

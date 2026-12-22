@@ -119,7 +119,7 @@
 .si-td-id {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--admin-primary-container);
+  color: var(--admin-primary);
 }
 
 /* Product cell */

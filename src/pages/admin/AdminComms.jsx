@@ -13,12 +13,14 @@ const PALETTE = [
 
 const CHANNELS = [
   { id: "all",      label: "All Messages", icon: "chat_bubble" },
+  { id: "website",  label: "Website",      icon: "language"    },
   { id: "whatsapp", label: "WhatsApp",     icon: "forum"       },
   { id: "sms",      label: "SMS",          icon: "sms"         },
   { id: "email",    label: "Email",        icon: "mail"        },
 ];
 
 const CH_BADGE = {
+  website:  { label: "WEBSITE",  bg: "#ede9fe", color: "#5b21b6" },
   whatsapp: { label: "WHATSAPP", bg: "#dcfce7", color: "#166534" },
   email:    { label: "EMAIL",    bg: "#dbeafe", color: "#1e40af" },
   sms:      { label: "SMS",      bg: "#fef3c7", color: "#92400e" },

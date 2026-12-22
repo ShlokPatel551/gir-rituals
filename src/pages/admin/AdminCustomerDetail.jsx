@@ -1,6 +1,8 @@
 ﻿import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../lib/api";
+import { useToast } from "../../context/ToastContext";
+import { whatsappLink } from "../../lib/adminTools";
 import "./AdminCustomerDetail.css";
 
 function fmt(amount) {
@@ -34,7 +36,6 @@ const TABS = [
   { key: "bills",        label: "Bills"        },
   { key: "orders",       label: "Orders"       },
   { key: "transactions", label: "Transactions" },
-  { key: "notes",        label: "Notes"        },
 ];
 
 const CAL_DOT = {
@@ -51,8 +52,13 @@ function getFirstDayOffset(y, m) { const d = new Date(y, m, 1).getDay(); return 
 function AdminCustomerDetail() {
   const { id }   = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [data,   setData]   = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const [calYear,  setCalYear]  = useState(() => new Date().getFullYear());
+  const [calMonth, setCalMonth] = useState(() => new Date().getMonth());
 
   useEffect(() => {
     api.adminCustomer(id).then(setData).catch(() => {}).finally(() => setLoading(false));
@@ -130,13 +136,9 @@ function AdminCustomerDetail() {
     };
   });
 
-  const [activeTab, setActiveTab] = useState("schedule");
+  const activeTab    = TABS.some(t => t.key === searchParams.get("tab")) ? searchParams.get("tab") : "schedule";
+  const setActiveTab = (key) => setSearchParams({ tab: key }, { replace: true });
   const [showAll,   setShowAll]   = useState(false);
-  const [noteText,  setNoteText]  = useState("");
-  const [notes,     setNotes]     = useState([]);
-
-  const [calYear,  setCalYear]  = useState(now.getFullYear());
-  const [calMonth, setCalMonth] = useState(now.getMonth());
 
   function prevMonth() { if (calMonth === 0) { setCalYear(y => y - 1); setCalMonth(11); } else setCalMonth(m => m - 1); }
   function nextMonth() { if (calMonth === 11) { setCalYear(y => y + 1); setCalMonth(0); } else setCalMonth(m => m + 1); }
@@ -148,11 +150,16 @@ function AdminCustomerDetail() {
 
   const visibleHistory = showAll ? historyRows : historyRows.slice(0, 5);
 
-  function addNote() {
-    if (!noteText.trim()) return;
-    setNotes(prev => [{ author: "Admin", text: noteText, time: "Just now" }, ...prev]);
-    setNoteText("");
+  async function changeSub(sub, status) {
+    try {
+      await api.adminUpdateSub(sub.id, { status });
+      setData(await api.adminCustomer(id));
+      showToast(`${sub.product_name} ${status === "active" ? "resumed" : "paused"}.`);
+    } catch (err) {
+      showToast(err.message || "Could not update the subscription.", "error");
+    }
   }
+  const chatLink = whatsappLink(data?.phone, data ? `Hello ${data.firstName}, this is Gir Rituals.` : "");
 
   if (loading) {
     return <div className="cd-not-found"><p className="cd-not-found-title">Loading…</p></div>;
@@ -178,26 +185,20 @@ function AdminCustomerDetail() {
           <h2 className="cd-crumb-title">{customer.name} — {customer.clientId}</h2>
         </nav>
         <div className="cd-actions">
-          <button type="button" className="cd-btn-primary" onClick={() => navigate(`/admin/customers/${id}/active-orders`)}>
-            <span className="material-symbols-outlined">pending_actions</span>
-            Active Orders
-          </button>
           <button type="button" className="cd-btn-primary" onClick={() => navigate(`/admin/customers/${id}/billing`)}>
             <span className="material-symbols-outlined">receipt_long</span>
             Billing
           </button>
-          <button type="button" className="cd-btn-primary" onClick={() => navigate(`/admin/customers/${id}/orders`)}>
+          <button type="button" className="cd-btn-primary" onClick={() => setActiveTab("orders")}>
             <span className="material-symbols-outlined">shopping_basket</span>
             Orders
           </button>
-          <button type="button" className="cd-btn-whatsapp">
-            <span className="material-symbols-outlined">chat</span>
-            Send WhatsApp
-          </button>
-          <button type="button" className="cd-btn-danger">
-            <span className="material-symbols-outlined">block</span>
-            Deactivate
-          </button>
+          {chatLink && (
+            <a href={chatLink} target="_blank" rel="noreferrer" className="cd-btn-whatsapp" style={{ textDecoration: "none" }}>
+              <span className="material-symbols-outlined">chat</span>
+              Send WhatsApp
+            </a>
+          )}
         </div>
       </div>
 
@@ -279,7 +280,7 @@ function AdminCustomerDetail() {
               {Array.from({ length: daysInMonth }, (_, i) => {
                 const day     = i + 1;
                 const isToday = isCurrentMonth && day === today;
-                const dot     = isCurrentMonth ? dotMap[day] : undefined;
+                const dot     = dotMap[day];
                 return (
                   <div key={day} className={`cd-cal-day${isToday ? " cd-cal-today" : ""}`}>
                     <span className="cd-cal-num">{day}</span>
@@ -349,27 +350,6 @@ function AdminCustomerDetail() {
           </div>
         </div>
 
-        {/* Inline notes */}
-        <div className="cd-card cd-inline-notes">
-          <div className="cd-inline-notes-decor" />
-          <div className="cd-inline-notes-inner">
-            <h4 className="cd-inline-notes-title">Internal Notes</h4>
-            <div className="cd-notes-list">
-              {notes.map((note, i) => (
-                <div key={i} className="cd-note-card" style={{ background: "transparent", border: "none", boxShadow: "none", padding: 0 }}>
-                  <div className="cd-note-avatar">{note.author[0]}</div>
-                  <div className="cd-note-body">
-                    <div className="cd-note-bubble">{note.text}</div>
-                    <div className="cd-note-meta">
-                      <span className="cd-note-author">{note.author}</span>
-                      <span className="cd-note-time">• {note.time}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
       </>)}
 
       {/* ══ Subscription tab ══ */}
@@ -393,8 +373,8 @@ function AdminCustomerDetail() {
                   <p className="cd-sub-plan-variant">{activeSub.quantity} {activeSub.product_unit || ""} · {activeSub.frequency}</p>
                 </div>
                 <div className="cd-sub-plan-actions">
-                  <button type="button" className="cd-btn-primary" onClick={() => navigate(`/admin/customers/${id}/active-orders`)}>
-                    <span className="material-symbols-outlined">edit</span>Edit Plan
+                  <button type="button" className="cd-btn-primary" onClick={() => changeSub(activeSub, "paused")}>
+                    <span className="material-symbols-outlined">pause</span>Pause
                   </button>
                 </div>
               </div>
@@ -407,7 +387,7 @@ function AdminCustomerDetail() {
             </div>
           )}
 
-          {(data?.subscriptions ?? []).length > 1 && (
+          {(data?.subscriptions ?? []).length > (activeSub ? 1 : 0) && (
             <div className="cd-card cd-sub-timeline-card">
               <h4 className="cd-sub-section-title" style={{ marginBottom: "1rem" }}>All Subscriptions</h4>
               <div className="cd-sub-timeline">
@@ -420,6 +400,11 @@ function AdminCustomerDetail() {
                       <p className="cd-sub-tl-desc">{s.product_name || s.product_id} — {s.quantity} {s.product_unit || ""} / {s.frequency}</p>
                     </div>
                     <span className={`cd-badge ${s.status === "active" ? "cd-badge-delivered" : "cd-badge-paused"}`}>{s.status}</span>
+                    {s.status !== "cancelled" && (
+                      <button type="button" className="cd-action-link" onClick={() => changeSub(s, s.status === "active" ? "paused" : "active")}>
+                        {s.status === "active" ? "Pause" : "Resume"}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -444,7 +429,7 @@ function AdminCustomerDetail() {
                     <td>{b.period}</td>
                     <td className="cd-td-bold">{b.amount}</td>
                     <td><span className={`cd-badge ${b.paid ? "cd-badge-delivered" : "cd-badge-paused"}`}>{b.paid ? "Paid" : "Unpaid"}</span></td>
-                    <td style={{ textAlign: "right" }}><button type="button" className="cd-action-link">{b.paid ? "Download" : "Collect"}</button></td>
+                    <td style={{ textAlign: "right" }}><button type="button" className="cd-action-link" onClick={() => navigate(`/admin/customers/${id}/billing`)}>{b.paid ? "View" : "Collect"}</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -465,7 +450,7 @@ function AdminCustomerDetail() {
                 )}
                 {orders.map(o => (
                   <tr key={o.id}>
-                    <td className="cd-td-bold cd-td-muted">{o.id}</td>
+                    <td className="cd-td-bold cd-td-muted"><Link to={`/admin/orders/${o.id}`}>{o.id}</Link></td>
                     <td>{o.product}</td>
                     <td className="cd-td-muted">{o.qty}</td>
                     <td className="cd-td-bold">{o.amount}</td>
@@ -475,11 +460,6 @@ function AdminCustomerDetail() {
                 ))}
               </tbody>
             </table>
-          </div>
-          <div className="cd-history-footer">
-            <button type="button" className="cd-view-all" onClick={() => navigate(`/admin/customers/${id}/orders`)}>
-              View All Orders <span className="material-symbols-outlined">arrow_forward</span>
-            </button>
           </div>
         </div>
       )}
@@ -506,38 +486,9 @@ function AdminCustomerDetail() {
             </table>
           </div>
           <div className="cd-history-footer">
-            <button type="button" className="cd-view-all" onClick={() => navigate(`/admin/customers/${id}/transactions`)}>
-              View Full Ledger <span className="material-symbols-outlined">arrow_forward</span>
-            </button>
             <button type="button" className="cd-view-all" onClick={() => navigate("/admin/refunds")}>
               <span className="material-symbols-outlined">assignment_return</span> Refund Requests
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* ══ Notes tab ══ */}
-      {activeTab === "notes" && (
-        <div className="cd-notes-section">
-          <div className="cd-card cd-note-compose">
-            <textarea className="cd-note-input" placeholder="Add an internal note about this customer…" rows={3} value={noteText} onChange={e => setNoteText(e.target.value)} />
-            <div className="cd-note-compose-footer">
-              <button type="button" className="cd-btn-primary" onClick={addNote} disabled={!noteText.trim()}>Add note</button>
-            </div>
-          </div>
-          <div className="cd-notes-list">
-            {notes.map((note, i) => (
-              <div key={i} className="cd-card cd-note-card">
-                <div className="cd-note-avatar">{note.author[0]}</div>
-                <div className="cd-note-body">
-                  <div className="cd-note-bubble">{note.text}</div>
-                  <div className="cd-note-meta">
-                    <span className="cd-note-author">{note.author}</span>
-                    <span className="cd-note-time">• {note.time}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       )}

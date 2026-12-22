@@ -186,6 +186,10 @@
   opacity: 0.9;
 }
 
+/* The customer Offers page uses the same class names; undo its rules here */
+.admin-main .of-card-expired { pointer-events: auto; }
+.admin-main .of-badge { position: static; }
+
 .of-card-expired:hover { filter: grayscale(0.5); opacity: 1; }
 
 /* Card header */
