@@ -11,6 +11,12 @@ export function indiaDate(offsetDays = 0) {
   return new Date(Date.now() + offsetDays * 86400000).toLocaleDateString("en-CA", { timeZone: INDIA });
 }
 
+/** The last moment of an offer's end date, India time. null when it has no end date. */
+export function offerEnd(validUntil) {
+  const d = validUntil ? new Date(`${validUntil}T23:59:59+05:30`) : null;
+  return d && !isNaN(d) ? d : null;
+}
+
 /** The server stores times as UTC "YYYY-MM-DD HH:MM:SS" without saying so. */
 export function parseDate(value) {
   if (!value) return null;

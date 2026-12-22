@@ -241,6 +241,15 @@
   background: #e8f2ee;
 }
 
+.of-card-icon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 72px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
 .of-card-img {
   width: 100%;
   height: 100%;

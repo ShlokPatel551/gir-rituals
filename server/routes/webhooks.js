@@ -2,7 +2,8 @@ import { Router } from 'express';
 import db from '../db.js';
 import { verifyWebhookSignature } from '../lib/razorpay.js';
 import { settleRazorpayOrder } from '../lib/billPayments.js';
-import { findOrCreateConv, storeInbound } from '../lib/commsInbox.js';
+import { findCustomerByPhone, findOrCreateConv, storeInbound } from '../lib/commsInbox.js';
+import { requireWebhookKey } from '../lib/webhookKey.js';
 
 const router = Router();
 
@@ -23,6 +24,9 @@ router.post('/razorpay', (req, res, next) => {
   }
 });
 
+// Everything below accepts customer messages, only from the URLs shown in Settings
+router.use(requireWebhookKey);
+
 // ── Twilio WhatsApp inbound ───────────────────────────────────────
 // Twilio POSTs application/x-www-form-urlencoded
 // Fields: From ("whatsapp:+91XXXXXXXXXX"), Body, ProfileName
@@ -32,9 +36,7 @@ router.post('/whatsapp/twilio', (req, res) => {
     const body = (req.body.Body || '').trim();
     if (!from || !body) return res.status(400).send('Missing From or Body');
 
-    const user = db.prepare(
-      "SELECT * FROM users WHERE REPLACE(REPLACE(phone,' ',''),'-','')=? AND is_admin=0"
-    ).get(from.replace(/\D/g, ''));
+    const user = findCustomerByPhone(from);
 
     if (!user) {
       // Store anyway under a placeholder client_id based on phone
@@ -62,9 +64,7 @@ router.post('/whatsapp/msg91', (req, res) => {
     const body  = data.payload?.text?.body || data.text || '';
     if (!from || !body) return res.status(400).json({ error: 'Missing from or body' });
 
-    const user = db.prepare(
-      "SELECT * FROM users WHERE REPLACE(REPLACE(phone,' ',''),'-','')=? AND is_admin=0"
-    ).get(from);
+    const user = findCustomerByPhone(from);
 
     const clientId = user?.client_id || `wa_${from}`;
     const conv = findOrCreateConv(clientId, 'whatsapp');
@@ -86,9 +86,7 @@ router.post('/whatsapp/gupshup', (req, res) => {
     const body    = payload?.payload?.text || payload?.message || '';
     if (!from || !body) return res.status(200).json({ status: 'ok' });
 
-    const user = db.prepare(
-      "SELECT * FROM users WHERE REPLACE(REPLACE(phone,' ',''),'-','')=? AND is_admin=0"
-    ).get(from);
+    const user = findCustomerByPhone(from);
 
     const clientId = user?.client_id || `wa_${from}`;
     const conv = findOrCreateConv(clientId, 'whatsapp');

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
+import { useToast } from "../../context/ToastContext";
 import "./AdminComms.css";
 
 const PALETTE = [
@@ -95,6 +96,8 @@ function AdminComms() {
   const [bSegment,   setBSegment]   = useState("all");
   const [bSending,   setBSending]   = useState(false);
   const [bSuccess,   setBSuccess]   = useState(false);
+  const [bError,     setBError]     = useState("");
+  const { showToast } = useToast();
 
   // ── Team ──
   const [team,        setTeam]        = useState([]);
@@ -154,7 +157,7 @@ function AdminComms() {
       ));
       setDraft("");
       if (taRef.current) taRef.current.style.height = "auto";
-    } catch {}
+    } catch (err) { showToast(err.message || "Could not send the message"); }
     setSending(false);
   }
 
@@ -167,13 +170,14 @@ function AdminComms() {
     e.preventDefault();
     if (!bTitle.trim() || !bBody.trim() || bSending) return;
     setBSending(true);
+    setBError("");
     try {
       const result = await api.adminCommsBroadcastSend({ title: bTitle, body: bBody, channel: bChannel, segment: bSegment });
       setBroadcasts(prev => [result, ...prev]);
       setBTitle(""); setBBody("");
       setBSuccess(true);
       setTimeout(() => setBSuccess(false), 3000);
-    } catch {}
+    } catch (err) { setBError(err.message || "Could not send the broadcast"); }
     setBSending(false);
   }
 
@@ -357,7 +361,8 @@ function AdminComms() {
                         <p className="comms-bubble-text">{msg.body}</p>
                         <div className={`comms-bubble-meta ${msg.direction === "out" ? "comms-meta-out" : "comms-meta-in"}`}>
                           <span className="comms-bubble-time">{fmtTime(msg.sent_at)}</span>
-                          {msg.direction === "out" && (
+                          {msg.direction === "out" && msg.status === "failed" && <strong style={{ fontSize: 11 }}>Not delivered</strong>}
+                          {msg.direction === "out" && msg.status !== "failed" && (
                             <span className="material-symbols-outlined" style={{ fontSize: 13, fontVariationSettings: "'FILL' 1" }}>
                               {msg.status === "read" ? "done_all" : "done"}
                             </span>
@@ -442,6 +447,7 @@ function AdminComms() {
               <p className="comms-bc-compose-sub">Send a message to a customer segment</p>
             </div>
 
+            {bError && <p role="alert" style={{ color: "#b91c1c", fontSize: "0.85rem", margin: "0 0 1rem" }}>{bError}</p>}
             {bSuccess && (
               <div className="comms-bc-success">
                 <span className="material-symbols-outlined" style={{ fontSize: 17, fontVariationSettings: "'FILL' 1" }}>check_circle</span>

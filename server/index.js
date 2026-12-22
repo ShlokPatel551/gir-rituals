@@ -27,6 +27,7 @@ import adminRoutes        from './routes/admin.js';
 import paymentRoutes from './routes/payments.js';
 import supportRoutes from './routes/support.js';
 import webhookRoutes      from './routes/webhooks.js';
+import { signupCodeChannel } from './lib/otp.js';
 import { startImapPoller } from './lib/comms-imap.js';
 import { scheduleMonthlyBilling } from './lib/autoBilling.js';
 
@@ -88,7 +89,7 @@ app.use(cors({
     if (!origin) return cb(null, true);
     if (process.env.NODE_ENV !== 'production' && DEV_LOCALHOST.test(origin)) return cb(null, true);
     if (allowedOrigins.includes(origin)) return cb(null, true);
-    cb(new Error('Not allowed by CORS'));
+    cb(Object.assign(new Error('Not allowed by CORS'), { status: 403 }));
   },
   credentials: true,
 }));
@@ -163,7 +164,10 @@ app.use('/api/support',       supportLimiter, supportRoutes);
 app.use('/api/webhooks', express.urlencoded({ extended: false }), webhookRoutes);
 
 // Public settings the website needs (nothing secret)
-app.get('/api/config', (_req, res) => res.json({ googleClientId: process.env.VITE_GOOGLE_CLIENT_ID?.trim() || null }));
+app.get('/api/config', (_req, res) => res.json({
+  googleClientId: process.env.VITE_GOOGLE_CLIENT_ID?.trim() || null,
+  signupCode: signupCodeChannel(),
+}));
 
 app.get('/api/health', (req, res) => res.json({
   status: 'ok',
@@ -172,6 +176,9 @@ app.get('/api/health', (req, res) => res.json({
   ts: new Date().toISOString(),
   ip: req.ip,
 }));
+
+// An unknown API address must not answer with the website's home page
+app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
 // ── Demo notification enrichment ──────────────────────────────────
 try {

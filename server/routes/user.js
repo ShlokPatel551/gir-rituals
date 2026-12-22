@@ -68,6 +68,8 @@ router.get('/statement', requireAuth, (req, res) => {
 // Payment methods
 router.post('/payment-methods', requireAuth, (req, res) => {
   const { type, label } = req.body;
+  if (typeof type !== 'string' || !type || typeof label !== 'string' || !label.trim())
+    return res.status(400).json({ error: 'type and label are required' });
   const id = `pm_${Date.now()}`;
   db.prepare('INSERT INTO payment_methods (id,user_id,type,label) VALUES (?,?,?,?)').run(id, req.user.id, type, label);
   res.status(201).json({ id, type, label, isDefault: false });
