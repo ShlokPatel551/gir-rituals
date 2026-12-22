@@ -1,3 +1,4 @@
+import { formatDate, rupees } from "../lib/format";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import "./Dashboard.css";
@@ -83,7 +84,7 @@ function Dashboard() {
         <div className="dash-kpi-card dash-kpi-brown">
           <span className="material-symbols-outlined dash-kpi-icon">payments</span>
           <div>
-            <p className="dash-kpi-val">₹{totalSpend.toLocaleString("en-IN")}</p>
+            <p className="dash-kpi-val">{rupees(totalSpend)}</p>
             <p className="dash-kpi-lbl">Total Spend</p>
           </div>
         </div>
@@ -127,7 +128,7 @@ function Dashboard() {
                       <span className="ritual-emoji">{product.image}</span>
                       <div className="ritual-info">
                         <strong>{product.name}</strong>
-                        <span>{r.quantity} {product.unit} · ₹{product.price}/{product.unit}</span>
+                        <span>{r.quantity} {product.unit} · {rupees(product.price)}/{product.unit}</span>
                       </div>
                       <span className={`badge badge-${cfg.cls}`}>{cfg.label}</span>
                     </div>
@@ -158,10 +159,10 @@ function Dashboard() {
                     </div>
                     <div className="activity-info">
                       <p>{entry.description}</p>
-                      <span>{entry.date}</span>
+                      <span>{formatDate(entry.date)}</span>
                     </div>
                     <span className={`activity-amount ${entry.credit ? "credit" : "debit"}`}>
-                      {entry.credit ? "+" : "−"}{entry.amount > 0 ? `₹${entry.amount}` : "—"}
+                      {entry.credit ? "+" : "−"}{entry.amount > 0 ? rupees(entry.amount) : "—"}
                     </span>
                   </div>
                 ))}
@@ -195,7 +196,7 @@ function Dashboard() {
               </div>
               <p>
                 {unpaidBills.map(b => b.period).join(", ")} —
-                ₹{unpaidBills.reduce((s, b) => s + b.amount, 0).toLocaleString("en-IN")} pending
+                {rupees(unpaidBills.reduce((s, b) => s + b.amount, 0))} pending
               </p>
               <Link to="/bills" className="btn btn-primary" style={{ fontSize: "0.875rem", marginTop: "0.625rem", display: "block", textAlign: "center" }}>
                 Pay Now

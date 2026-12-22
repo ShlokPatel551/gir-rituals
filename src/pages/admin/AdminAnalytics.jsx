@@ -59,7 +59,7 @@ function AdminAnalytics() {
           <p className="an-page-sub">Performance overview for your dairy operations</p>
         </div>
         <div className="an-header-actions">
-          <select
+          <select aria-label="Month"
     className="an-month-select"
     value={month}
     onChange={(e) => setMonth(Number(e.target.value))}

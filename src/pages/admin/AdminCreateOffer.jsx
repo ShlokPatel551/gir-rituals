@@ -249,7 +249,7 @@ function AdminCreateOffer() {
                 <div className="cof-field">
                   <label className="cof-label">Start date *</label>
                   <div className="cof-input-icon-wrap">
-                    <input
+                    <input aria-label="Start date"
                       type="date"
                       className="cof-input"
                       value={startDate}
@@ -260,7 +260,7 @@ function AdminCreateOffer() {
                 <div className="cof-field">
                   <label className="cof-label">End date *</label>
                   <div className="cof-input-icon-wrap">
-                    <input
+                    <input aria-label="End date"
                       type="date"
                       className="cof-input"
                       value={endDate}
@@ -283,7 +283,7 @@ function AdminCreateOffer() {
                 </div>
                 <div className="cof-field">
                   <label className="cof-label">Applicable order type</label>
-                  <select
+                  <select aria-label="Applicable order type"
                     className="cof-select"
                     value={orderType}
                     onChange={e => setOrderType(e.target.value)}

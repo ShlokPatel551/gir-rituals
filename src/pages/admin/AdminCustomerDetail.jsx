@@ -3,15 +3,11 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { api } from "../../lib/api";
 import { useToast } from "../../context/ToastContext";
 import { whatsappLink } from "../../lib/adminTools";
+import { formatDate, indiaDate, rupees } from "../../lib/format";
 import "./AdminCustomerDetail.css";
 
-function fmt(amount) {
-  return amount != null ? `₹${Number(amount).toLocaleString("en-IN")}` : "—";
-}
-function fmtDate(d, opts = { day: "2-digit", month: "short" }) {
-  if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-IN", opts);
-}
+const fmt     = (amount) => (amount != null ? rupees(amount) : "—");
+const fmtDate = (d, opts = { day: "2-digit", month: "short", year: "numeric" }) => (d ? formatDate(d, opts) : "—");
 
 /* ── Delivery status helpers ── */
 const DS_CONFIG = {
@@ -21,9 +17,10 @@ const DS_CONFIG = {
   cancelled: { dot: "#ba1a1a", label: "Cancelled",  cls: "cd-ds-error"     },
 };
 
-const AMT_STATUS = {
-  "mobill":   { label: "Mo. Bill", cls: "cd-amt-mobill"  },
-  "paid-upi": { label: "Paid (UPI)", cls: "cd-amt-paid" },
+const ORDER_STATUS = {
+  active: ["To deliver", "cd-badge-paused"], processing: ["To deliver", "cd-badge-paused"],
+  delivered: ["Delivered", "cd-badge-delivered"], completed: ["Delivered", "cd-badge-delivered"],
+  cancelled: ["Cancelled", "cd-badge-paused"],
 };
 
 /* ── Calendar helpers ── */
@@ -39,9 +36,9 @@ const TABS = [
 ];
 
 const CAL_DOT = {
-  delivered: "var(--admin-primary-container)",
+  delivered: "#7B5233",
   pending:   "var(--admin-tertiary-fixed-dim)",
-  paused:    "#7d562d",
+  paused:    "#ea9147",
   cancelled: "var(--admin-error)",
 };
 
@@ -57,8 +54,8 @@ function AdminCustomerDetail() {
   const [data,   setData]   = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const [calYear,  setCalYear]  = useState(() => new Date().getFullYear());
-  const [calMonth, setCalMonth] = useState(() => new Date().getMonth());
+  const [calYear,  setCalYear]  = useState(() => Number(indiaDate().slice(0, 4)));
+  const [calMonth, setCalMonth] = useState(() => Number(indiaDate().slice(5, 7)) - 1);
 
   useEffect(() => {
     api.adminCustomer(id).then(setData).catch(() => {}).finally(() => setLoading(false));
@@ -84,7 +81,7 @@ function AdminCustomerDetail() {
     id: o.id, product: o.product_name,
     qty: o.qty != null ? String(o.qty) : "—",
     amount: fmt(o.total),
-    date: fmtDate(o.created_at),
+    date: fmtDate(o.start_date),
     status: o.status,
   }));
   const txns = (data?.statement ?? []).map(s => ({
@@ -96,16 +93,14 @@ function AdminCustomerDetail() {
   const activeSub = (data?.subscriptions ?? []).find(s => s.status === "active");
 
   // ── Monthly summary for current month ──
-  const now        = new Date();
-  const thisYM     = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const monthDels  = deliveries.filter(d => d.date && d.date.startsWith(thisYM));
-  const monthBills = (data?.bills ?? []).filter(b => b.period && b.period.includes(
-    now.toLocaleDateString("en-IN", { month: "long", year: "numeric" })
-  ));
-  const totalPaid   = monthBills.filter(b => b.status === "paid").reduce((s, b) => s + b.amount, 0);
-  const totalUnpaid = monthBills.filter(b => b.status !== "paid").reduce((s, b) => s + b.amount, 0);
+  const todayDate  = indiaDate();
+  const thisYM     = todayDate.slice(0, 7);
+  const allBills   = data?.bills ?? [];
+  const monthDels  = deliveries.filter(d => d.date?.startsWith(thisYM) && d.status?.toLowerCase() === "delivered");
+  const totalPaid   = allBills.filter(b => b.status === "paid" && b.paid_date?.startsWith(thisYM)).reduce((s, b) => s + b.amount, 0);
+  const totalUnpaid = allBills.filter(b => b.status !== "paid").reduce((s, b) => s + b.amount, 0);
   const monthlySummary = {
-    month:           now.toLocaleDateString("en-IN", { month: "long", year: "numeric" }),
+    month:           formatDate(todayDate, { month: "long", year: "numeric" }),
     totalDeliveries: monthDels.length,
     totalPaid:       fmt(totalPaid),
     totalUnpaid:     fmt(totalUnpaid),
@@ -123,16 +118,13 @@ function AdminCustomerDetail() {
 
   // ── History rows for schedule tab ──
   const historyRows = deliveries.map(d => {
-    const dateObj = d.date ? new Date(d.date) : null;
     return {
-      date:           dateObj ? fmtDate(d.date) : "—",
-      type:           "Subscription",
+      date:           fmtDate(d.date),
       product:        d.product_name || "—",
       qty:            d.quantity != null ? `${d.quantity} ${d.product_unit || ""}`.trim() : "—",
       rate:           d.product_price != null ? fmt(d.product_price) : "—",
       amount:         d.quantity != null && d.product_price != null ? fmt(d.quantity * d.product_price) : "—",
       deliveryStatus: (d.status || "Pending").toLowerCase(),
-      amtStatus:      null,
     };
   });
 
@@ -145,8 +137,8 @@ function AdminCustomerDetail() {
 
   const daysInMonth    = getDaysInMonth(calYear, calMonth);
   const firstDayOffset = getFirstDayOffset(calYear, calMonth);
-  const today          = now.getDate();
-  const isCurrentMonth = calYear === now.getFullYear() && calMonth === now.getMonth();
+  const today          = Number(todayDate.slice(8));
+  const isCurrentMonth = thisYM === `${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
 
   const visibleHistory = showAll ? historyRows : historyRows.slice(0, 5);
 
@@ -245,15 +237,15 @@ function AdminCustomerDetail() {
 
           <div className="cd-ms-stats-grid">
             <div className="cd-ms-stat">
-              <p className="cd-ms-stat-label">Total Deliveries</p>
-              <p className="cd-ms-stat-value">{monthlySummary.totalDeliveries || "—"}</p>
+              <p className="cd-ms-stat-label">Delivered this month</p>
+              <p className="cd-ms-stat-value">{monthlySummary.totalDeliveries}</p>
             </div>
             <div className="cd-ms-stat">
-              <p className="cd-ms-stat-label">Total Paid</p>
+              <p className="cd-ms-stat-label">Paid this month</p>
               <p className="cd-ms-stat-value cd-ms-paid">{monthlySummary.totalPaid}</p>
             </div>
             <div className="cd-ms-stat">
-              <p className="cd-ms-stat-label">Total Unpaid</p>
+              <p className="cd-ms-stat-label">Total left to pay</p>
               <p className="cd-ms-stat-value cd-ms-unpaid">{monthlySummary.totalUnpaid}</p>
             </div>
           </div>
@@ -265,11 +257,11 @@ function AdminCustomerDetail() {
           {/* Calendar */}
           <div className="cd-card cd-calendar">
             <div className="cd-cal-header">
-              <button type="button" className="cd-cal-nav" onClick={prevMonth}>
+              <button type="button" className="cd-cal-nav" aria-label="Previous month" onClick={prevMonth}>
                 <span className="material-symbols-outlined">chevron_left</span>
               </button>
               <h3 className="cd-cal-month">{MONTH_NAMES[calMonth]} {calYear}</h3>
-              <button type="button" className="cd-cal-nav" onClick={nextMonth}>
+              <button type="button" className="cd-cal-nav" aria-label="Next month" onClick={nextMonth}>
                 <span className="material-symbols-outlined">chevron_right</span>
               </button>
             </div>
@@ -293,9 +285,8 @@ function AdminCustomerDetail() {
             </div>
 
             <div className="cd-cal-legend">
-              <div className="cd-legend-row"><span className="cd-legend-dot" style={{ background: "var(--admin-primary-container)" }} /><span>Delivered</span></div>
-              <div className="cd-legend-row"><span className="cd-legend-dot" style={{ background: "#7d562d" }} /><span>Paused</span></div>
-              <div className="cd-legend-row"><span className="cd-legend-dot" style={{ background: "var(--admin-error)" }} /><span>Cancelled</span></div>
+              <div className="cd-legend-row"><span className="cd-legend-dot" style={{ background: CAL_DOT.delivered }} /><span>Delivered</span></div>
+              <div className="cd-legend-row"><span className="cd-legend-dot" style={{ background: CAL_DOT.paused }} /><span>Paused</span></div>
             </div>
           </div>
 
@@ -306,23 +297,22 @@ function AdminCustomerDetail() {
                 <thead>
                   <tr>
                     <th>Date</th>
-                    <th>Type</th>
                     <th>Product</th>
                     <th>Qty</th>
                     <th>Rate</th>
                     <th>Amount</th>
                     <th>Delivery Status</th>
-                    <th>Amt Status</th>
                   </tr>
                 </thead>
                 <tbody>
+                  {historyRows.length === 0 && (
+                    <tr><td colSpan={6} style={{ textAlign: "center", padding: "2rem" }}>No deliveries recorded yet</td></tr>
+                  )}
                   {visibleHistory.map((row, i) => {
                     const ds  = DS_CONFIG[row.deliveryStatus] || DS_CONFIG.delivered;
-                    const amt = row.amtStatus ? AMT_STATUS[row.amtStatus] : null;
                     return (
                       <tr key={i}>
                         <td className="cd-td-bold">{row.date}</td>
-                        <td className="cd-td-muted">{row.type}</td>
                         <td>{row.product}</td>
                         <td className="cd-td-muted">{row.qty}</td>
                         <td className="cd-td-muted">{row.rate}</td>
@@ -333,20 +323,17 @@ function AdminCustomerDetail() {
                             {ds.label}
                           </span>
                         </td>
-                        <td>
-                          {amt && <span className={`cd-amt-badge ${amt.cls}`}>{amt.label}</span>}
-                        </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-            <div className="cd-history-footer">
+            {historyRows.length > 5 && <div className="cd-history-footer">
               <button type="button" className="cd-view-all" onClick={() => setShowAll(v => !v)}>
                 {showAll ? "Show less" : "View all history"}
               </button>
-            </div>
+            </div>}
           </div>
         </div>
 
@@ -356,7 +343,7 @@ function AdminCustomerDetail() {
       {activeTab === "subscription" && (
         <div className="cd-sub-page">
           {!activeSub ? (
-            <div className="cd-card cd-tab-panel" style={{ textAlign: "center", padding: "3rem", opacity: 0.5 }}>
+            <div className="cd-card cd-tab-panel" style={{ textAlign: "center", padding: "3rem", color: "#6b7280" }}>
               No active subscription
             </div>
           ) : (
@@ -421,7 +408,7 @@ function AdminCustomerDetail() {
               <thead><tr><th>Bill #</th><th>Period</th><th>Amount</th><th>Status</th><th style={{ textAlign: "right" }}>Action</th></tr></thead>
               <tbody>
                 {bills.length === 0 && (
-                  <tr><td colSpan={5} style={{ textAlign: "center", padding: "2rem", opacity: 0.5 }}>No bills yet</td></tr>
+                  <tr><td colSpan={5} style={{ textAlign: "center", padding: "2rem", color: "#6b7280" }}>No bills yet</td></tr>
                 )}
                 {bills.map(b => (
                   <tr key={b.id}>
@@ -446,7 +433,7 @@ function AdminCustomerDetail() {
               <thead><tr><th>Order ID</th><th>Product</th><th>Qty</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead>
               <tbody>
                 {orders.length === 0 && (
-                  <tr><td colSpan={6} style={{ textAlign: "center", padding: "2rem", opacity: 0.5 }}>No orders yet</td></tr>
+                  <tr><td colSpan={6} style={{ textAlign: "center", padding: "2rem", color: "#6b7280" }}>No orders yet</td></tr>
                 )}
                 {orders.map(o => (
                   <tr key={o.id}>
@@ -455,7 +442,7 @@ function AdminCustomerDetail() {
                     <td className="cd-td-muted">{o.qty}</td>
                     <td className="cd-td-bold">{o.amount}</td>
                     <td className="cd-td-muted">{o.date}</td>
-                    <td><span className={`cd-badge ${o.status === "active" ? "cd-badge-delivered" : "cd-badge-paused"}`}>{o.status || "—"}</span></td>
+                    <td><span className={`cd-badge ${(ORDER_STATUS[o.status] ?? ORDER_STATUS.active)[1]}`}>{(ORDER_STATUS[o.status] ?? ORDER_STATUS.active)[0]}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -472,7 +459,7 @@ function AdminCustomerDetail() {
               <thead><tr><th>Txn ID</th><th>Description</th><th>Date</th><th style={{ textAlign: "right" }}>Amount</th></tr></thead>
               <tbody>
                 {txns.length === 0 && (
-                  <tr><td colSpan={4} style={{ textAlign: "center", padding: "2rem", opacity: 0.5 }}>No transactions yet</td></tr>
+                  <tr><td colSpan={4} style={{ textAlign: "center", padding: "2rem", color: "#6b7280" }}>No transactions yet</td></tr>
                 )}
                 {txns.map(t => (
                   <tr key={t.id}>

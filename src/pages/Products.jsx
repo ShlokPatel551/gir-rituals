@@ -1,3 +1,4 @@
+import { rupees } from "../lib/format";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -76,7 +77,7 @@ function ProductCard({ p, isFav, onToggleFav, onAddToCart }) {
           <h3 className="pc-name">
             <Link to={`/products/${p.id}`} className="pc-name-link">{p.name}</Link>
           </h3>
-          <span className="pc-price">₹{p.price}<span className="pc-unit">/{p.unit}</span></span>
+          <span className="pc-price">{rupees(p.price)}<span className="pc-unit">/{p.unit}</span></span>
         </div>
 
         <p className="pc-desc">{p.benefits?.[0] ?? p.description}</p>
@@ -173,7 +174,7 @@ function Products() {
           <div className="pr-sort-row">
             <span className="pr-sort-label">Sort By</span>
             <select
-              className="pr-sort-select"
+              className="pr-sort-select" aria-label="Sort products"
               value={sort}
               onChange={e => setSort(e.target.value)}
             >

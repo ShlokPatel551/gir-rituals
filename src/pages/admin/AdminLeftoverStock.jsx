@@ -154,13 +154,13 @@ function AdminLeftoverStock() {
             <div className="ls-inputs-grid">
               <div className="ls-field">
                 <label className="ls-label">Opening stock (from {PREV_LABEL})</label>
-                <input type="text" className="ls-input ls-input-readonly"
+                <input aria-label="Opening stock" type="text" className="ls-input ls-input-readonly"
                   value={`${cowMilk.opening} ${cowMilk.unit}`} disabled />
               </div>
               <div className="ls-field">
                 <label className="ls-label">Fresh production today (30 May)</label>
                 <div className="ls-input-unit-wrap">
-                  <input type="number" className="ls-input"
+                  <input aria-label="Fresh production today" type="number" className="ls-input"
                     value={form.cow_milk.freshProd}
                     onChange={e => update("cow_milk", "freshProd", e.target.value)} />
                   <span className="ls-unit-sfx">{cowMilk.unit}</span>
@@ -171,7 +171,7 @@ function AdminLeftoverStock() {
                   Qty sold today (from total {getTotal(cowMilk)} {cowMilk.unit})
                 </label>
                 <div className="ls-input-unit-wrap">
-                  <input type="number" className="ls-input"
+                  <input aria-label="Qty sold today } )" type="number" className="ls-input"
                     value={form.cow_milk.sold}
                     onChange={e => update("cow_milk", "sold", e.target.value)} />
                   <span className="ls-unit-sfx">{cowMilk.unit}</span>
@@ -180,7 +180,7 @@ function AdminLeftoverStock() {
               <div className="ls-field">
                 <label className="ls-label">Qty used in making other products</label>
                 <div className="ls-input-unit-wrap">
-                  <input type="number" className="ls-input"
+                  <input aria-label="Qty used in making other products" type="number" className="ls-input"
                     value={form.cow_milk.used}
                     onChange={e => update("cow_milk", "used", e.target.value)} />
                   <span className="ls-unit-sfx">{cowMilk.unit}</span>
@@ -189,7 +189,7 @@ function AdminLeftoverStock() {
               <div className="ls-field">
                 <label className="ls-label ls-label-error">Qty dumped / discarded</label>
                 <div className="ls-input-unit-wrap">
-                  <input type="number" className="ls-input ls-input-error"
+                  <input aria-label="Qty dumped / discarded" type="number" className="ls-input ls-input-error"
                     value={form.cow_milk.dumped}
                     onChange={e => update("cow_milk", "dumped", e.target.value)} />
                   <span className="ls-unit-sfx ls-unit-error">{cowMilk.unit}</span>
@@ -198,7 +198,7 @@ function AdminLeftoverStock() {
               <div className="ls-field">
                 <label className="ls-label">Final status for today</label>
                 <div className="ls-select-wrap">
-                  <select className="ls-select" value={form.cow_milk.status}
+                  <select aria-label="Final status for today" className="ls-select" value={form.cow_milk.status}
                     onChange={e => update("cow_milk", "status", e.target.value)}>
                     {STATUS_OPTS.map(o => (
                       <option key={o.value} value={o.value}>{o.label}</option>
@@ -209,7 +209,7 @@ function AdminLeftoverStock() {
               </div>
               <div className="ls-field ls-field-full">
                 <label className="ls-label">Notes</label>
-                <textarea className="ls-textarea" rows={2}
+                <textarea aria-label="Notes" className="ls-textarea" rows={2}
                   value={form.cow_milk.notes}
                   onChange={e => update("cow_milk", "notes", e.target.value)} />
               </div>
@@ -278,13 +278,13 @@ function AdminLeftoverStock() {
             </div>
             <div className="ls-field">
               <label className="ls-label">Qty sold today</label>
-              <input type="number" className="ls-input"
+              <input aria-label="Qty sold today" type="number" className="ls-input"
                 value={form.buffalo_milk.sold}
                 onChange={e => update("buffalo_milk", "sold", e.target.value)} />
             </div>
             <div className="ls-field">
               <label className="ls-label">Qty dumped</label>
-              <input type="number" className="ls-input"
+              <input aria-label="Qty dumped" type="number" className="ls-input"
                 value={form.buffalo_milk.dumped}
                 onChange={e => update("buffalo_milk", "dumped", e.target.value)} />
             </div>
@@ -329,22 +329,22 @@ function AdminLeftoverStock() {
               <div className="ls-body-standard">
                 <div className="ls-field">
                   <label className="ls-label">Total available</label>
-                  <input type="text" className="ls-input ls-input-readonly ls-input-primary"
+                  <input aria-label="Total available" type="text" className="ls-input ls-input-readonly ls-input-primary"
                     value={`${p.opening} ${p.unit}`} disabled />
                 </div>
                 <div className="ls-field">
                   <label className="ls-label">Qty sold today</label>
-                  <input type="number" className="ls-input" value={f.sold}
+                  <input aria-label="Qty sold today" type="number" className="ls-input" value={f.sold}
                     onChange={e => update(p.id, "sold", e.target.value)} />
                 </div>
                 <div className="ls-field">
                   <label className="ls-label">Qty used (in production)</label>
-                  <input type="number" className="ls-input" value={f.used}
+                  <input aria-label="Qty used" type="number" className="ls-input" value={f.used}
                     onChange={e => update(p.id, "used", e.target.value)} />
                 </div>
                 <div className="ls-field">
                   <label className="ls-label">Closing leftover</label>
-                  <input type="text" className="ls-input ls-input-closing"
+                  <input aria-label="Closing leftover" type="text" className="ls-input ls-input-closing"
                     value={`${closing} ${p.unit}`} disabled />
                 </div>
                 <div className="ls-standard-actions">

@@ -1,18 +1,17 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
+import { formatDate, indiaDate, rupees } from "../../lib/format";
 import "./AdminBilling.css";
 
 function prevMonthDefault() {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() - 1);
-  return d.toISOString().slice(0, 7);
+  const [year, month] = indiaDate().split("-").map(Number);
+  return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
 }
 
 function billStatus(b) {
   if (b.status === 'paid') return 'paid';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = indiaDate();
   if (b.due_date && b.due_date < today) return 'overdue';
   return 'pending';
 }
@@ -20,14 +19,8 @@ function billStatus(b) {
 const STATUS_CSS   = { paid: 'bil-badge-paid', overdue: 'bil-badge-overdue', pending: 'bil-badge-pending' };
 const STATUS_LABEL = { paid: 'PAID', overdue: 'OVERDUE', pending: 'PENDING' };
 
-function fmtMoney(n) {
-  return '₹' + Number(n || 0).toLocaleString('en-IN');
-}
-
-function fmtDate(d) {
-  if (!d) return '—';
-  return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-}
+const fmtMoney = rupees;
+const fmtDate  = (d) => formatDate(d);
 
 function AdminBilling() {
   const navigate = useNavigate();
@@ -222,7 +215,8 @@ function AdminBilling() {
                     onChange={e => setSearch(e.target.value)}
                   />
                 </div>
-                <select className="bil-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+                <select className="bil-select"
+                    aria-label="Filter by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
                   <option value="all">Status: All</option>
                   <option value="pending">Pending</option>
                   <option value="overdue">Overdue</option>
@@ -428,13 +422,13 @@ function AdminBilling() {
                   </p>
                   <div className="bil-modal-field">
                     <label className="bil-modal-label">Billing Period</label>
-                    <input
+                    <input aria-label="Billing Period"
                       type="month"
                       className="bil-month-input"
                       value={period}
                       onChange={e => setPeriod(e.target.value)}
                       required
-                      max={new Date().toISOString().slice(0, 7)}
+                      max={indiaDate().slice(0, 7)}
                     />
                   </div>
                 </div>

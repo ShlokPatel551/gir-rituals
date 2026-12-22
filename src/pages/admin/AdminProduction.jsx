@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./AdminProduction.css";
 
-const TODAY_DATE = new Date().toISOString().split("T")[0];
+import { indiaDate } from "../../lib/format";
+const TODAY_DATE = indiaDate();
 
 const PRODUCTS = [
   {
@@ -126,7 +127,7 @@ function AdminProduction() {
           <div className="pd-date-field">
             <label className="pd-date-label">Select date:</label>
             <div className="pd-date-wrap">
-              <input
+              <input aria-label="Select date"
                 type="date"
                 className="pd-date-input"
                 value={date}

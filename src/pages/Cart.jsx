@@ -1,3 +1,4 @@
+import { rupees } from "../lib/format";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
@@ -165,7 +166,7 @@ function Cart() {
               ))}
               <div className="ct-summary-row">
                 <span>Subtotal</span>
-                <span>₹{subtotal.toLocaleString("en-IN")}</span>
+                <span>{rupees(subtotal)}</span>
               </div>
               <div className="ct-summary-row">
                 <span>GST (5%)</span>
@@ -181,7 +182,7 @@ function Cart() {
 
             <div className="ct-summary-total">
               <span>Pay Now</span>
-              <span>₹{total.toLocaleString("en-IN")}</span>
+              <span>{rupees(total)}</span>
             </div>
 
             {hasRitual && <p className="ct-delivery-hint">Daily items are added to your monthly bill.</p>}

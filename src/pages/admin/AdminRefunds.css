@@ -1,7 +1,7 @@
 /* ── Tokens ── */
 :root {
-  --rf-green:       #1b4332;
-  --rf-green-dark:  #012d1d;
+  --rf-green:       #7B5233;
+  --rf-green-dark:  #4A2E1A;
   --rf-green-light: #166534;
   --rf-amber:       #d97706;
   --rf-blue:        #2563eb;
@@ -84,7 +84,7 @@
 .rf-toggle-active {
   background: var(--rf-green);
   color: #fff;
-  box-shadow: 0 1px 3px rgba(27,67,50,0.3);
+  box-shadow: 0 1px 3px rgba(123,82,51,0.3);
 }
 
 .rf-date-input-wrap {
@@ -109,7 +109,7 @@
 .rf-showing-chip {
   font-size: 0.6875rem;
   font-weight: 500;
-  color: #9ca3af;
+  color: #6b7280;
   background: #f8fafc;
   border: 1px solid #e5e7eb;
   border-radius: 9999px;
@@ -143,7 +143,7 @@
 .rf-kpi-active {
   border: 2px solid var(--rf-green) !important;
   border-left: 4px solid var(--rf-green) !important;
-  box-shadow: 0 2px 8px rgba(27,67,50,0.1);
+  box-shadow: 0 2px 8px rgba(123,82,51,0.1);
 }
 
 .rf-kpi-lbl {
@@ -151,7 +151,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.09em;
-  color: #9ca3af;
+  color: #6b7280;
   margin: 0 0 0.25rem;
 }
 
@@ -172,7 +172,7 @@
 .rf-kpi-sub {
   font-size: 0.625rem;
   font-weight: 500;
-  color: #9ca3af;
+  color: #6b7280;
   margin: 0;
 }
 
@@ -196,7 +196,7 @@
   font-family: var(--admin-font-body);
   font-size: 0.875rem;
   font-weight: 500;
-  color: #9ca3af;
+  color: #6b7280;
   cursor: pointer;
   white-space: nowrap;
   transition: color 0.15s;
@@ -243,7 +243,7 @@
 
 /* Refunded card: thick green left border + faint green outer */
 .rf-card-refunded {
-  border: 1px solid rgba(27,67,50,0.1);
+  border: 1px solid rgba(123,82,51,0.1);
   border-left: 8px solid var(--rf-green) !important;
 }
 
@@ -276,7 +276,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: #9ca3af;
+  color: #6b7280;
 }
 
 .rf-cname {
@@ -360,7 +360,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.09em;
-  color: #9ca3af;
+  color: #6b7280;
   margin: 0 0 0.2rem;
 }
 
@@ -391,7 +391,7 @@
   line-height: 1;
 }
 
-.rf-amount-muted { color: #9ca3af; }
+.rf-amount-muted { color: #6b7280; }
 
 .rf-reason-tag {
   display: inline-block;
@@ -633,7 +633,11 @@
   align-items: center;
   gap: 0.75rem;
   padding: 4rem 2rem;
-  color: #9ca3af;
+  color: #6b7280;
   text-align: center;
   font-size: 0.9rem;
+}
+
+@media (max-width: 600px) {
+  .rf-footer-left { flex-basis: 100%; }
 }

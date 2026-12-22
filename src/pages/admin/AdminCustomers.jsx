@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../lib/api";
 import { downloadCsv } from "../../lib/adminTools";
+import { formatDate } from "../../lib/format";
 import "./AdminCustomers.css";
 
 const PAGE_SIZE = 10;
@@ -16,28 +17,21 @@ const AVATAR_PALETTE = [
 ];
 
 const STATUS_META = {
-  active:     { label: "Active",     cls: "cust-badge-active"   },
-  new:        { label: "Onboarding", cls: "cust-badge-active"   },
-  paused:     { label: "Paused",     cls: "cust-badge-paused"   },
-  inactive:   { label: "Inactive",   cls: "cust-badge-inactive" },
-  terminated: { label: "Terminated", cls: "cust-badge-inactive" },
-  churned:    { label: "Churned",    cls: "cust-badge-inactive" },
+  active: { label: "Active", cls: "cust-badge-active" },
+  new:    { label: "New",    cls: "cust-badge-active" },
 };
 
 const DELIVERY_META = {
-  active:     { icon: "check_circle",  label: "Active",      cls: "cust-del-active"   },
-  new:        { icon: "verified",      label: "Active",      cls: "cust-del-active"   },
-  paused:     { icon: "pause_circle",  label: "Paused",      cls: "cust-del-paused"   },
-  inactive:   { icon: "cancel",        label: "Terminated",  cls: "cust-del-inactive" },
-  terminated: { icon: "cancel",        label: "Terminated",  cls: "cust-del-inactive" },
-  churned:    { icon: "heart_broken",  label: "Churned",     cls: "cust-del-muted"    },
+  active: { icon: "check_circle", label: "Active", cls: "cust-del-active" },
+  paused: { icon: "pause_circle", label: "Paused", cls: "cust-del-paused" },
+  none:   { icon: "remove",       label: "None",   cls: "cust-del-muted"  },
 };
 
 const TABS = [
-  { key: "all",          label: "All customers"          },
-  { key: "active",       label: "Active"                 },
-  { key: "subscription", label: "Subscriptions"          },
-  { key: "inactive",     label: "Inactive"               },
+  { key: "all",          label: "All customers"      },
+  { key: "subscription", label: "Subscribers"        },
+  { key: "paused",       label: "Paused"             },
+  { key: "none",         label: "No daily delivery"  },
 ];
 
 function toDisplay(c, i) {
@@ -53,11 +47,9 @@ function toDisplay(c, i) {
     phone:  c.phone  || "—",
     state:  c.state  || "—",
     city:   c.city   || "—",
-    joined: c.createdAt
-      ? new Date(c.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
-      : "—",
-    type:           c.hasSubscription ? "Subscription" : "One-time",
-    isSubscription: !!c.hasSubscription,
+    joined: formatDate(c.createdAt),
+    delivery:       c.hasSubscription ? "active" : c.hasPaused ? "paused" : "none",
+    type:           c.hasSubscription || c.hasPaused ? "Subscription" : "One-time",
     status,
     avatarBg:    palette.bg,
     avatarColor: palette.color,
@@ -67,21 +59,30 @@ function toDisplay(c, i) {
 function AdminCustomers() {
   const navigate = useNavigate();
   const [customers, setCustomers] = useState([]);
-  const [search,    setSearch]    = useState("");
+  const [params, setParams]       = useSearchParams();
+  const search    = params.get("search") ?? ""; // also set by the search box at the top
+  const setSearch = (text) => setParams(text ? { search: text } : {}, { replace: true });
   const [tab,       setTab]       = useState("all");
   const [page,      setPage]      = useState(1);
 
   useEffect(() => {
-    api.adminCustomers().then(d => setCustomers(d.rows ?? [])).catch(() => {});
+    (async () => {
+      let rows = [], total = 1;
+      for (let p = 1; rows.length < total; p++) {
+        const d = await api.adminCustomers(p, 100);
+        if (!d.rows?.length) break;
+        rows = [...rows, ...d.rows];
+        total = d.total;
+      }
+      setCustomers(rows);
+    })().catch(() => {});
   }, []);
 
   const all = useMemo(() => customers.map(toDisplay), [customers]);
 
   const filtered = useMemo(() => {
     let list = all;
-    if (tab === "active")       list = list.filter(c => c.status === "active" || c.status === "new");
-    if (tab === "subscription") list = list.filter(c => c.isSubscription);
-    if (tab === "inactive")     list = list.filter(c => c.status === "inactive" || c.status === "terminated" || c.status === "churned");
+    if (tab !== "all") list = list.filter(c => c.delivery === (tab === "subscription" ? "active" : tab));
     if (search.trim()) {
       const q = search.toLowerCase();
       list = list.filter(c =>
@@ -109,19 +110,17 @@ function AdminCustomers() {
 
   const counts = {
     all:          all.length,
-    active:       all.filter(c => c.status === "active" || c.status === "new").length,
-    subscription: all.filter(c => c.isSubscription).length,
-    inactive:     all.filter(c => ["inactive","terminated","churned"].includes(c.status)).length,
+    subscription: all.filter(c => c.delivery === "active").length,
+    paused:       all.filter(c => c.delivery === "paused").length,
+    none:         all.filter(c => c.delivery === "none").length,
   };
 
   const kpis = [
-    { label: "Total customers",    value: all.length || "—",             sub: "Registered on app or website", top: "green", trend: "up",   badge: "+12% from last month" },
-    { label: "Active subscribers", value: counts.subscription || "—",    sub: "Daily delivery customers",     top: "teal",  trend: "up",   badge: "+2 this week"         },
-    { label: "New this month",     value: all.filter(c => c.status === "new").length || "3", sub: "Joined in July 2026",  top: "blue",  trend: "up",   badge: "+22 this month"       },
-    { label: "Inactive / churned", value: counts.inactive || "—",        sub: "No active delivery",           top: "red",   trend: "warn", badge: "Needs follow-up"       },
+    { label: "Total customers",    value: all.length,          sub: "Registered on the app or website", top: "green" },
+    { label: "Active subscribers", value: counts.subscription, sub: "Daily delivery customers",         top: "teal"  },
+    { label: "New customers",      value: all.filter(c => c.status === "new").length, sub: "Joined in the last 30 days", top: "blue" },
+    { label: "No daily delivery",  value: counts.none + counts.paused, sub: `${counts.paused} paused, ${counts.none} without a subscription`, top: "red" },
   ];
-
-  const TREND_ICON = { up: "trending_up", warn: "warning" };
 
   function renderPagination() {
     if (totalPages <= 1) return null;
@@ -143,7 +142,7 @@ function AdminCustomers() {
           Showing <strong>{(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)}</strong> of {filtered.length} customers
         </p>
         <div className="cust-pag-controls">
-          <button className="cust-pag-arrow" onClick={() => changePage(page - 1)} disabled={page === 1}>
+          <button className="cust-pag-arrow" aria-label="Previous page" onClick={() => changePage(page - 1)} disabled={page === 1}>
             <span className="material-symbols-outlined">chevron_left</span>
           </button>
           {pages.map((p, i) =>
@@ -153,7 +152,7 @@ function AdminCustomers() {
               <button key={p} className={`cust-pag-btn${p === page ? " active" : ""}`} onClick={() => changePage(p)}>{p}</button>
             )
           )}
-          <button className="cust-pag-arrow" onClick={() => changePage(page + 1)} disabled={page === totalPages}>
+          <button className="cust-pag-arrow" aria-label="Next page" onClick={() => changePage(page + 1)} disabled={page === totalPages}>
             <span className="material-symbols-outlined">chevron_right</span>
           </button>
         </div>
@@ -168,7 +167,7 @@ function AdminCustomers() {
       <div className="cust-header-row">
         <div>
           <h2 className="cust-page-title">Customers</h2>
-          <p className="cust-page-sub">Manage your artisanal community and subscriptions</p>
+          <p className="cust-page-sub">Everyone who has registered, and their daily deliveries</p>
         </div>
         <div className="cust-header-actions">
           <button type="button" className="cust-btn-outline" disabled={filtered.length === 0} onClick={exportCsv}>
@@ -189,10 +188,6 @@ function AdminCustomers() {
             <div className="cust-kpi-label">{k.label}</div>
             <div className="cust-kpi-value">{k.value}</div>
             <div className="cust-kpi-sub">{k.sub}</div>
-            <span className={`cust-trend-badge cust-trend-${k.trend}`}>
-              <span className="material-symbols-outlined" style={{ fontSize: 14 }}>{TREND_ICON[k.trend]}</span>
-              {k.badge}
-            </span>
           </div>
         ))}
       </div>
@@ -217,10 +212,11 @@ function AdminCustomers() {
             className="cust-search-input"
             placeholder="Search by name, phone, city…"
             value={search}
+            aria-label="Search customers"
             onChange={e => { setSearch(e.target.value); setPage(1); }}
           />
           {search && (
-            <button type="button" className="cust-search-clear" onClick={() => setSearch("")}>
+            <button type="button" className="cust-search-clear" aria-label="Clear search" onClick={() => setSearch("")}>
               <span className="material-symbols-outlined" style={{ fontSize: 16 }}>close</span>
             </button>
           )}
@@ -255,7 +251,7 @@ function AdminCustomers() {
                 <tbody>
                   {paginated.map(c => {
                     const sm = STATUS_META[c.status]   || STATUS_META.active;
-                    const dm = DELIVERY_META[c.status] || DELIVERY_META.active;
+                    const dm = DELIVERY_META[c.delivery];
                     return (
                       <tr key={c.clientId} className="cust-tr" onClick={() => navigate(`/admin/customers/${c.clientId}`)}>
                         <td className="cust-td-id">{c.clientId}</td>
@@ -276,7 +272,7 @@ function AdminCustomers() {
                         </td>
                         <td className="cust-td-muted">{c.joined}</td>
                         <td>
-                          <span className={`cust-type-badge${c.isSubscription ? " sub" : " one"}`}>{c.type}</span>
+                          <span className={`cust-type-badge${c.type === "Subscription" ? " sub" : " one"}`}>{c.type}</span>
                         </td>
                         <td>
                           <span className={`cust-status-badge ${sm.cls}`}>{sm.label}</span>

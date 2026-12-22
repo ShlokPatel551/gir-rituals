@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { api } from "../lib/api";
+import { rupees } from "../lib/format";
 import "./Schedule.css";
 
 /* ── Images ─────────────────────────────────────────────────── */
@@ -41,9 +42,6 @@ function monthKey(month, year) {
 }
 function dateKey(day, month, year) {
   return `${monthKey(month, year)}-${String(day).padStart(2, "0")}`;
-}
-function rupees(n) {
-  return `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 // Paused days are not charged
 function amountOf(e) {
@@ -278,8 +276,8 @@ function Schedule() {
                           </div>
                         </td>
                         <td className="sc-td sc-td-center">{e.qty}</td>
-                        <td className="sc-td sc-td-right">₹{e.rate.toFixed(2)}</td>
-                        <td className="sc-td sc-td-right sc-td-amount">₹{amountOf(e).toFixed(2)}</td>
+                        <td className="sc-td sc-td-right">{rupees(e.rate)}</td>
+                        <td className="sc-td sc-td-right sc-td-amount">{rupees(amountOf(e))}</td>
                         <td className="sc-td sc-td-right">
                           <span className={`sc-badge sc-badge-${e.status}`}>{STATUS_LABEL[e.status]}</span>
                         </td>
@@ -411,7 +409,7 @@ function DayDetail() {
         <div key={e.subscriptionId} className="sc-card" style={{ marginTop: "1rem" }}>
           <strong>{e.productName}</strong>
           <p style={{ margin: "0.5rem 0", color: "#414846" }}>
-            Qty: {e.qty} × {e.unit}&nbsp;·&nbsp;Rate: ₹{e.rate}&nbsp;·&nbsp;Total: ₹{amountOf(e)}
+            Qty: {e.qty} × {e.unit}&nbsp;·&nbsp;Rate: {rupees(e.rate)}&nbsp;·&nbsp;Total: {rupees(amountOf(e))}
           </p>
           <span className={`sc-badge sc-badge-${e.status}`}>{STATUS_LABEL[e.status]}</span>
         </div>

@@ -1023,3 +1023,5 @@
   .cd-sub-meta-grid { grid-template-columns: repeat(2, 1fr); }
   .cd-crumb-title { font-size: 1.125rem; }
 }
+
+.cd-btn-whatsapp { background: #0f7a3d; }

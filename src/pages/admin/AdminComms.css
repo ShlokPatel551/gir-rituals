@@ -1072,3 +1072,15 @@
 .comms-send-btn:hover  { opacity: 0.88; }
 .comms-send-btn:active { transform: scale(0.92); }
 
+/* Phone: list on top, conversation under it */
+@media (max-width: 900px) {
+  .comms-topbar { flex-wrap: wrap; }
+  .comms-viewnav { max-width: 100%; overflow-x: auto; }
+  .comms-inner, .comms-bc-layout { flex-direction: column; overflow: visible; }
+  .comms-convlist, .comms-bc-history { width: 100%; max-height: 260px; border-right: 0; }
+  .comms-chatwin { min-height: 420px; }
+}
+
+@media (max-width: 900px) {
+  .comms-filters { width: 100%; border-right: 0; }
+}

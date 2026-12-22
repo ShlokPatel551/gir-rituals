@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
+import { formatDate, indiaDate, rupees } from "../lib/format";
 import "./Home.css";
 
 /* ── Lifestyle images (AIDA-generated, same palette as reference design) ── */
@@ -60,7 +61,7 @@ function ProductThumb({ productId, emoji, className }) {
 
 function Home() {
   const navigate = useNavigate();
-  const { rituals, togglePause, addToCart, products, offers, banners, user, favourites, toggleFavourite } = useApp();
+  const { rituals, togglePause, addToCart, products, offers, banners, bills, user, favourites, toggleFavourite } = useApp();
   const { showToast } = useToast();
 
   const [bannerIdx, setBannerIdx] = useState(0);
@@ -105,6 +106,11 @@ function Home() {
   const activeRitual = rituals.find(r => r.status !== "Paused" && r.status !== "Cancelled");
   const activeProduct = activeRitual ? products.find(p => p.id === activeRitual.productId) : null;
 
+  const unpaid    = bills.filter(b => b.status !== "paid");
+  const unpaidSum = unpaid.reduce((sum, b) => sum + Number(b.amount), 0);
+  const [year, month] = indiaDate().split("-").map(Number);
+  const nextBill  = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`; // bills are made on the 1st
+
   const dismissPromoBar = () => {
     sessionStorage.setItem("promoBarDismissed", "1");
     setPromoBarDismissed(true);
@@ -146,50 +152,47 @@ function Home() {
           <div className="h-delivery">
             <div className="h-delivery-thumb">
               <ProductThumb
-                productId={activeProduct?.id}
+                productId={activeProduct?.id ?? "milk"}
                 emoji={activeProduct?.image ?? "🌿"}
                 className="h-delivery-photo"
               />
             </div>
             <div className="h-delivery-body">
               <div className="h-delivery-tags">
-                <span className="h-tag-upcoming">UPCOMING DELIVERY</span>
-                <span className="h-delivery-when">• Tomorrow, 6:00 AM</span>
+                <span className="h-tag-upcoming">{activeRitual ? "UPCOMING DELIVERY" : "NO DAILY DELIVERY"}</span>
+                {activeRitual && <span className="h-delivery-when">• Tomorrow morning</span>}
               </div>
               <h3 className="h-delivery-title">
-                {activeProduct?.name ?? "A2 Desi Cow Milk & Organic Ghee"}
+                {activeRitual ? activeProduct?.name ?? "Your daily ritual" : "Fresh A2 milk at your door every morning"}
               </h3>
-              <div className="h-delivery-meta">
+              {activeRitual && <div className="h-delivery-meta">
                 <div>
                   <p className="h-meta-lbl">Quantity</p>
-                  <p className="h-meta-val">
-                    {activeRitual ? `${activeRitual.quantity} ${activeProduct?.unit}` : "2L + 500g"}
-                  </p>
+                  <p className="h-meta-val">{activeRitual.quantity} × {activeProduct?.unit}</p>
                 </div>
                 <div>
                   <p className="h-meta-lbl">Status</p>
-                  <p className="h-meta-val h-status-green">
-                    {activeRitual?.status ?? "Confirmed"}
-                  </p>
+                  <p className="h-meta-val h-status-green">{activeRitual.status}</p>
                 </div>
-              </div>
+              </div>}
             </div>
-            <Link to="/schedule" className="h-manage-btn">Manage Ritual</Link>
+            <Link to={activeRitual ? "/schedule" : "/products"} className="h-manage-btn">
+              {activeRitual ? "Manage Ritual" : "Choose a Product"}
+            </Link>
           </div>
 
-          {/* Membership card */}
+          {/* Bills card */}
           <div className="h-membership">
-            <h3 className="h-mem-h">Ritual Member</h3>
+            <h3 className="h-mem-h">Your Bills</h3>
             <p className="h-mem-body">
-              You've saved ₹420 this month with your subscription plan.
+              {unpaid.length > 0
+                ? `You have ${rupees(unpaidSum)} to pay on ${unpaid.length} bill${unpaid.length > 1 ? "s" : ""}.`
+                : "Nothing to pay right now."}
             </p>
-            <div className="h-billing-row">
-              <span>NEXT BILLING</span>
-              <span>24 OCT</span>
-            </div>
-            <div className="h-progress-bar">
-              <div className="h-progress-fill" style={{ width: "66%" }} />
-            </div>
+            {activeRitual && <div className="h-billing-row">
+              <span>NEXT BILL</span>
+              <span>{formatDate(nextBill, { day: "numeric", month: "short" }).toUpperCase()}</span>
+            </div>}
             <Link to="/bills" className="h-mem-link">
               View My Bills
               <span className="material-symbols-outlined">arrow_forward</span>
@@ -229,6 +232,7 @@ function Home() {
             <button
               key={i}
               type="button"
+              aria-label={`Show banner ${i + 1}`}
               className={`h-dot ${i === bannerIdx ? "h-dot-active" : ""}`}
               onClick={e => { e.stopPropagation(); setBannerIdx(i); }}
             />
@@ -407,14 +411,10 @@ function Home() {
               <div className="h-product-body">
                 <div className="h-product-row1">
                   <h4 className="h-product-name">{p.name}</h4>
-                  <span className="h-rating">
-                    <span className="material-symbols-outlined h-star">star</span>
-                    4.9
-                  </span>
                 </div>
-                <p className="h-product-sub">{p.unit} | A2 Premium</p>
+                <p className="h-product-sub">Per {p.unit}</p>
                 <div className="h-product-footer">
-                  <span className="h-product-price">₹{p.price}</span>
+                  <span className="h-product-price">{rupees(p.price)}</span>
                   <button
                     type="button"
                     className="h-cart-btn"
@@ -437,13 +437,13 @@ function Home() {
             <h3>Order Extra</h3>
             <div className="form-group" style={{ marginTop: "1rem" }}>
               <label>Product</label>
-              <select value={extraProduct} onChange={e => setExtraProduct(e.target.value)}>
+              <select aria-label="Product" value={extraProduct} onChange={e => setExtraProduct(e.target.value)}>
                 {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div className="form-group">
               <label>Quantity</label>
-              <input
+              <input aria-label="Quantity"
                 type="number"
                 min={1}
                 value={extraQty}

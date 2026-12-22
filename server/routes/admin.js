@@ -6,7 +6,8 @@ import db from '../db.js';
 import { requireAdmin, requireAdminRole } from '../middleware/auth.js';
 import { JWT_SECRET as SECRET } from '../lib/secret.js';
 import { notify } from '../lib/notify.js';
-import { setSubscriptionStatus } from '../lib/subscriptions.js';
+import { setSubscriptionStatus, subscriptionDays } from '../lib/subscriptions.js';
+import { dashboardFigures } from '../lib/dashboard.js';
 import { indiaDate } from '../lib/dates.js';
 
 const router = Router();
@@ -48,13 +49,7 @@ router.post('/login', (req, res) => {
 
 // ── Dashboard ─────────────────────────────────────────────────────
 router.get('/dashboard', requireAdmin, (req, res) => {
-  res.json({
-    totalCustomers:      db.prepare("SELECT COUNT(*) as c FROM users WHERE is_admin=0").get().c,
-    activeSubscriptions: db.prepare("SELECT COUNT(*) as c FROM subscriptions WHERE status='active'").get().c,
-    totalRevenue:        db.prepare("SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='paid'").get().r,
-    pendingBills:        db.prepare("SELECT COUNT(*) as c FROM bills WHERE status='unpaid'").get().c,
-    totalOrders:         db.prepare("SELECT COUNT(*) as c FROM orders").get().c,
-  });
+  res.json(dashboardFigures());
 });
 
 // ── Customers ─────────────────────────────────────────────────────
@@ -64,7 +59,8 @@ router.get('/customers', requireAdmin, (req, res) => {
     SELECT u.id, u.client_id, u.first_name, u.last_name, u.email, u.phone,
            u.wallet_balance, u.created_at,
            a.city, a.state,
-           CASE WHEN s.id IS NOT NULL THEN 1 ELSE 0 END AS has_subscription
+           CASE WHEN s.id IS NOT NULL THEN 1 ELSE 0 END AS has_subscription,
+           EXISTS (SELECT 1 FROM subscriptions p WHERE p.user_id = u.id AND p.status = 'paused') AS has_paused
     FROM users u
     LEFT JOIN addresses a ON a.user_id = u.id AND a.type = 'delivery'
     LEFT JOIN subscriptions s ON s.user_id = u.id AND s.status = 'active'
@@ -83,6 +79,7 @@ router.get('/customers', requireAdmin, (req, res) => {
       city:  c.city  || '',
       state: c.state || '',
       hasSubscription: !!c.has_subscription,
+      hasPaused: !!c.has_paused,
       status: c.created_at >= thirtyDaysAgo ? 'new' : 'active',
     })),
     total,
@@ -210,7 +207,7 @@ router.post('/bills/:id/mark-paid', requireAdmin, (req, res) => {
 router.get('/finance', requireAdmin, (req, res) => {
   const totalRevenue = db.prepare("SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='paid'").get().r;
   const monthRevenue = db.prepare(
-    "SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='paid' AND strftime('%Y-%m',paid_date)=strftime('%Y-%m','now')"
+    "SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='paid' AND strftime('%Y-%m',paid_date)=strftime('%Y-%m','now','+330 minutes')"
   ).get().r;
   const pendingRevenue = db.prepare("SELECT COALESCE(SUM(amount),0) as r FROM bills WHERE status='unpaid'").get().r;
   const recentTransactions = db.prepare(
@@ -222,7 +219,7 @@ router.get('/finance', requireAdmin, (req, res) => {
 // ── Analytics ─────────────────────────────────────────────────────
 router.get('/analytics', requireAdmin, (req, res) => {
   const newThisMonth = db.prepare(
-    "SELECT COUNT(*) as c FROM users WHERE is_admin=0 AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now')"
+    "SELECT COUNT(*) as c FROM users WHERE is_admin=0 AND strftime('%Y-%m',created_at,'+330 minutes')=strftime('%Y-%m','now','+330 minutes')"
   ).get().c;
   const totalCustomers    = db.prepare("SELECT COUNT(*) as c FROM users WHERE is_admin=0").get().c;
   const activeSubscriptions = db.prepare("SELECT COUNT(*) as c FROM subscriptions WHERE status='active'").get().c;
@@ -334,14 +331,14 @@ router.delete('/team/:id', requireAdmin, requireAdminRole('owner'), (req, res) =
 
 // ── Deliveries ────────────────────────────────────────────────────
 router.get('/deliveries', requireAdmin, (req, res) => {
-  const date = req.query.date || new Date().toISOString().slice(0, 10);
+  const date = req.query.date || indiaDate();
 
   // All active/paused subscriptions with customer + product + address
   const subs = db.prepare(`
     SELECT
       s.id       AS sub_id,
+      s.start_date,
       s.quantity,
-      s.status   AS sub_status,
       p.name     AS product_name,
       p.price,
       p.unit,
@@ -368,6 +365,10 @@ router.get('/deliveries', requireAdmin, (req, res) => {
   // Group by customer
   const customerMap = {};
   for (const s of subs) {
+    // Same rules as the customer's own schedule: not before it starts, and paused only on paused days
+    const day = subscriptionDays({ id: s.sub_id, start_date: s.start_date }, String(date).slice(0, 7)).find(d => d.date === date);
+    if (!day) continue;
+
     if (!customerMap[s.client_id]) {
       customerMap[s.client_id] = {
         clientId:    s.client_id,
@@ -379,8 +380,8 @@ router.get('/deliveries', requireAdmin, (req, res) => {
     }
 
     const d        = deliveryMap[s.sub_id];
-    const isPaused = s.sub_status === 'paused';
-    const status   = (d?.status || (isPaused ? 'paused' : 'pending')).toLowerCase();
+    const isPaused = day.status === 'paused';
+    const status   = day.status === 'active' ? 'pending' : day.status;
     const qty      = d?.quantity ?? s.quantity;
 
     customerMap[s.client_id].items.push({
@@ -503,7 +504,7 @@ router.post('/offers', requireAdmin, (req, res) => {
   const { title, description, offerType, offerPrice, origPrice, productIds, startDate, endDate, maxOrders, orderType, status, headerColor, icon } = req.body;
   if (!title) return res.status(400).json({ error: 'title is required' });
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = indiaDate();
   let computedStatus = status || 'draft';
   if (computedStatus !== 'draft') {
     if (startDate && startDate > today) computedStatus = 'upcoming';
@@ -615,7 +616,7 @@ router.post('/banners', requireAdmin, (req, res) => {
   const { title, category, categoryIcon, headline, tagline, ctaLabel, ctaColor, bgColor, emoji, product, startDate, endDate, linkTo, displayOrder, status } = req.body;
   if (!title) return res.status(400).json({ error: 'title is required' });
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = indiaDate();
   let computedStatus = status || 'draft';
   if (computedStatus !== 'draft') {
     if (startDate && startDate > today) computedStatus = 'upcoming';

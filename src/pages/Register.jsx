@@ -154,7 +154,7 @@ function Step4({ otp, otpRefs, onKey, onKeyDown, onResend, sentCode }) {
 
       <div className="rr-otp-row">
         {otp.map((digit, i) => (
-          <input
+          <input aria-label={`Code digit ${i + 1}`}
             key={i}
             ref={el => { otpRefs.current[i] = el; }}
             className="rr-otp-box"
@@ -407,7 +407,7 @@ function Register() {
       </main>
 
       <footer className="rr-footer">
-        <p>© 2024 Gir Rituals • A2 Dairy Traditions</p>
+        <p>© {new Date().getFullYear()} Gir Rituals • A2 Dairy Traditions</p>
       </footer>
     </div>
   );

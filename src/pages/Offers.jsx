@@ -20,8 +20,6 @@ const OFFER_BADGES = {
 const HERO_IMG =
   "https://lh3.googleusercontent.com/aida-public/AB6AXuDoMHjRUt9q4-tU1bn0kh_r0gf7hhrtmAb21jk_TM86rjSE0ttm8HuzyrF-XqwCxgsYsusCmR7tiLpC29V1DzpICJ9M-zUrV4J8HIR3_Mkvl2LFGPTsrvbFEr8sTlK1OzEbzMyyUrujF49hHYaRuqA6EmZtPM-YxtKwTkQce2Q2M6_rlT5aIcci_fPUkRV09XB9ywM7KVmIc200Qu89CObip1pLcoynADODnyoEsuIua22pkc-K4hn-5spdtqpuGeihvP3ZNgiheszH";
 
-const REFERRAL_CODE = "RITUAL500";
-
 /* ── Countdown helpers ───────────────────────────────────────────────────── */
 function useCountdown(targetMs) {
   const [remaining, setRemaining] = useState(targetMs - Date.now());
@@ -54,7 +52,6 @@ function Offers() {
   const { offers } = useApp();
   const { showToast } = useToast();
   const [filter, setFilter] = useState("all");
-  const [copiedRef, setCopiedRef] = useState(false);
 
   // The banner shows the current offer that ends soonest
   const hero = offers
@@ -67,13 +64,6 @@ function Offers() {
     e.stopPropagation();
     navigator.clipboard.writeText(code).catch(() => {});
     showToast(`Code "${code}" copied!`);
-  };
-
-  const handleCopyReferral = () => {
-    navigator.clipboard.writeText(REFERRAL_CODE).catch(() => {});
-    setCopiedRef(true);
-    showToast("Referral code copied!");
-    setTimeout(() => setCopiedRef(false), 2000);
   };
 
   const filtered =
@@ -132,6 +122,11 @@ function Offers() {
           </div>
         </div>
 
+        {filtered.length === 0 && (
+          <p className="of-grid-sub" style={{ textAlign: "center", padding: "2rem 0" }}>
+            {offers.length === 0 ? "No offers right now. Please check back soon." : "Nothing here right now. Try another tab."}
+          </p>
+        )}
         <div className="of-cards-grid">
           {filtered.map(o => {
             const expired = !o.upcoming && new Date(o.validUntil) < new Date();
@@ -204,46 +199,6 @@ function Offers() {
         </div>
       </section>
 
-      {/* ══ REFERRAL + REWARDS ══ */}
-      <section className="of-bottom-grid">
-
-        {/* Share the Ritual */}
-        <div className="of-share-card">
-          <div className="of-share-glow" />
-          <h3 className="of-share-title">Share the Ritual</h3>
-          <p className="of-share-desc">
-            Invite a friend to experience the purity of Gir Rituals. When they complete
-            their first month, you both receive ₹500 in your wellness wallet.
-          </p>
-          <div className="of-share-row">
-            <div className="of-share-code-box">
-              <span className="of-share-code">{REFERRAL_CODE}</span>
-            </div>
-            <button type="button" className="of-share-copy-btn" onClick={handleCopyReferral}>
-              {copiedRef ? "Copied!" : "Copy Code"}
-            </button>
-          </div>
-        </div>
-
-        {/* Ritual Rewards */}
-        <div className="of-rewards-card">
-          <div className="of-rewards-hdr">
-            <span className="material-symbols-outlined of-rewards-icon">workspace_premium</span>
-            <h3 className="of-rewards-title">Ritual Rewards</h3>
-          </div>
-          <p className="of-rewards-desc">
-            Unlock exclusive tiers as you maintain your subscription. Gold members enjoy
-            early access to seasonal batches and free shipping on all orders.
-          </p>
-          <div className="of-progress-track">
-            <div className="of-progress-fill" style={{ width: "65%" }} />
-          </div>
-          <div className="of-rewards-footer">
-            <span className="of-rewards-pts">350 points to GOLD</span>
-          </div>
-        </div>
-
-      </section>
     </div>
   );
 }

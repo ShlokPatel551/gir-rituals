@@ -25,7 +25,7 @@
   font-family: 'Libre Caslon Text', Georgia, serif;
   font-size: 2rem;
   font-weight: 700;
-  color: #012d1d;
+  color: #4A2E1A;
   margin: 0 0 0.25rem;
 }
 
@@ -62,11 +62,11 @@
 
 .adm-toggle-btn.active {
   background: #fff;
-  color: #012d1d;
+  color: #4A2E1A;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
-.adm-toggle-btn:hover:not(.active) { color: #012d1d; }
+.adm-toggle-btn:hover:not(.active) { color: #4A2E1A; }
 
 /* ── KPI strip ── */
 .adm-kpi-strip {
@@ -82,7 +82,7 @@
   background: #fff;
   border-radius: 1rem;
   padding: 1.25rem 1.25rem 1rem;
-  box-shadow: 0 2px 12px rgba(1, 45, 29, 0.06);
+  box-shadow: 0 2px 12px rgba(74,46,26, 0.06);
   border-top: 3px solid transparent;
   display: flex;
   flex-direction: column;
@@ -107,7 +107,7 @@
   font-family: 'Libre Caslon Text', Georgia, serif;
   font-size: 2rem;
   font-weight: 700;
-  color: #012d1d;
+  color: #4A2E1A;
   line-height: 1.1;
   margin: 0.15rem 0;
 }
@@ -154,14 +154,14 @@
   background: #fff;
   border-radius: 1rem;
   padding: 1.5rem;
-  box-shadow: 0 2px 12px rgba(1, 45, 29, 0.06);
+  box-shadow: 0 2px 12px rgba(74,46,26, 0.06);
 }
 
 .adm-card-title {
   font-family: 'Libre Caslon Text', Georgia, serif;
   font-size: 1.05rem;
   font-weight: 700;
-  color: #012d1d;
+  color: #4A2E1A;
   margin: 0 0 1.25rem;
 }
 
@@ -229,7 +229,7 @@
   font-family: 'Libre Caslon Text', Georgia, serif;
   font-size: 1.5rem;
   font-weight: 700;
-  color: #012d1d;
+  color: #4A2E1A;
   line-height: 1;
 }
 
@@ -286,7 +286,7 @@
 .adm-bar {
   width: 100%;
   border-radius: 6px 6px 0 0;
-  background: linear-gradient(180deg, #2d6a4f 0%, #1b4332 100%);
+  background: linear-gradient(180deg, #2d6a4f 0%, #7B5233 100%);
   min-height: 4px;
   transition: opacity 0.15s;
 }
@@ -302,7 +302,7 @@
 }
 
 .adm-bar-day-today {
-  color: #012d1d;
+  color: #4A2E1A;
   font-weight: 800;
 }
 
@@ -327,7 +327,7 @@
   font-family: 'Libre Caslon Text', Georgia, serif;
   font-size: 1.125rem;
   font-weight: 700;
-  color: #012d1d;
+  color: #4A2E1A;
 }
 
 .adm-rev-up { color: #059669; }
@@ -371,7 +371,7 @@
 .adm-qa-sub   { display: block; font-size: 0.6875rem; color: #717973; margin-top: 1px; }
 
 .adm-qa-arrow {
-  color: #c1c8c2;
+  color: #6b7280;
   font-size: 18px;
   flex-shrink: 0;
 }
@@ -417,7 +417,7 @@
 }
 .adm-view-all-btn:hover { background: #f5f0ef; }
 
-.adm-table-scroll { overflow-x: auto; }
+.adm-table-scroll { overflow-x: auto; position: relative; }
 
 .adm-table {
   width: 100%;
@@ -450,7 +450,7 @@
 .adm-td-id     { color: #717973; font-weight: 600; font-size: 0.75rem; }
 .adm-td-name   { font-weight: 700; color: #1c1b1b; }
 .adm-td-muted  { color: #414844; }
-.adm-td-amount { font-weight: 700; color: #012d1d; }
+.adm-td-amount { font-weight: 700; color: #4A2E1A; }
 .adm-td-empty  { text-align: center; color: #717973; padding: 2rem !important; }
 
 .adm-badge {
@@ -463,7 +463,7 @@
   white-space: nowrap;
 }
 
-.adm-badge-sub       { background: #e8f0ed; color: #1b4332; }
+.adm-badge-sub       { background: #e8f0ed; color: #7B5233; }
 .adm-badge-one       { background: #fef3c7; color: #92400e; }
 .adm-badge-paid      { background: #d1fae5; color: #065f46; }
 .adm-badge-pending   { background: #fef3c7; color: #92400e; }
@@ -517,10 +517,11 @@
 }
 
 .alert-icon-red   { background: #fee2e2; color: #dc2626; }
-.alert-icon-amber { background: #fef3c7; color: #d97706; }
+.alert-icon-amber { background: #fef3c7; color: #92400e; }
 .alert-icon-green { background: #d1fae5; color: #059669; }
 
-.adm-alert-text { flex: 1; min-width: 0; }
+.adm-alert-text { flex: 1; min-width: 0; text-align: left; }
+.adm-alert-text > span { display: block; }
 .adm-alert-label { font-size: 0.8125rem; font-weight: 700; color: #1c1b1b; }
 .adm-alert-sub   { font-size: 0.6875rem; color: #717973; margin-top: 1px; }
 
@@ -535,7 +536,7 @@
 }
 
 .alert-cta-red   { background: #fee2e2; color: #dc2626; }
-.alert-cta-amber { background: #fef3c7; color: #d97706; }
+.alert-cta-amber { background: #fef3c7; color: #92400e; }
 .alert-cta-green { background: #d1fae5; color: #059669; }
 
 /* ── Activity feed ── */
@@ -571,13 +572,13 @@
 
 .act-green { background: #d1fae5; color: #059669; }
 .act-blue  { background: #dbeafe; color: #1d4ed8; }
-.act-amber { background: #fef3c7; color: #d97706; }
+.act-amber { background: #fef3c7; color: #92400e; }
 .act-red   { background: #fee2e2; color: #dc2626; }
 .act-gray  { background: #f3f4f6; color: #6b7280; }
 
 .adm-act-body { flex: 1; min-width: 0; }
 .adm-act-title { font-size: 0.8125rem; font-weight: 600; color: #1c1b1b; line-height: 1.3; }
-.adm-act-time  { font-size: 0.6875rem; color: #9ca3af; margin-top: 1px; }
+.adm-act-time  { font-size: 0.6875rem; color: #6b7280; margin-top: 1px; }
 
 /* ── Responsive ── */
 @media (max-width: 640px) {
@@ -588,3 +589,5 @@
   .adm-bot-row        { grid-template-columns: 1fr; }
   .adm-rev-chart      { height: 90px; }
 }
+
+.adm-alert-item { width: 100%; }

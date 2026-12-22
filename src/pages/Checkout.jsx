@@ -1,3 +1,4 @@
+import { rupees } from "../lib/format";
 import { Fragment, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -98,17 +99,17 @@ function Checkout() {
                           <p className="chk-item-name">{item.name}</p>
                           <p className="chk-item-sub">{item.quantity} × {item.unit}{item.deliveryType === "ritual" && " · Daily, billed monthly"}</p>
                         </div>
-                        <span className="chk-item-price">₹{(item.price * item.quantity).toLocaleString("en-IN")}{item.deliveryType === "ritual" && "/day"}</span>
+                        <span className="chk-item-price">{rupees(item.price * item.quantity)}{item.deliveryType === "ritual" && "/day"}</span>
                       </div>
                     ))}
                   </div>
                 )}
                 <hr className="chk-divider" />
                 <div className="chk-totals">
-                  <div className="chk-total-row"><span>Subtotal</span><span>₹{subtotal.toFixed(2)}</span></div>
-                  <div className="chk-total-row"><span>GST (5%)</span><span>₹{gst.toFixed(2)}</span></div>
+                  <div className="chk-total-row"><span>Subtotal</span><span>{rupees(subtotal)}</span></div>
+                  <div className="chk-total-row"><span>GST (5%)</span><span>{rupees(gst)}</span></div>
                   <div className="chk-total-row"><span>Delivery</span><span style={{ color: "#2e7d32", fontWeight: 700 }}>FREE</span></div>
-                  <div className="chk-total-row chk-total-grand"><span>Total</span><span>₹{netPayable.toFixed(2)}</span></div>
+                  <div className="chk-total-row chk-total-grand"><span>Total</span><span>{rupees(netPayable)}</span></div>
                 </div>
                 {hasRitual && <p className="chk-item-sub">Daily items are added to your monthly bill, not charged now.</p>}
                 <Link to="/cart" className="chk-edit-link">
@@ -149,7 +150,7 @@ function Checkout() {
 
               <div className="chk-info-note">
                 <span className="material-symbols-outlined">schedule</span>
-                <span>Expected delivery: <strong>Tomorrow, 6:00 AM – 8:00 AM</strong>. Our partner will call 30 min before arrival.</span>
+                <span>Expected delivery: <strong>tomorrow morning</strong>.</span>
               </div>
             </div>
           </div>
@@ -198,11 +199,11 @@ function Checkout() {
             </div>
             <div className="chk-card-body">
               <div className="chk-totals">
-                <div className="chk-total-row"><span>Items ({items.length})</span><span>₹{subtotal.toFixed(2)}</span></div>
-                <div className="chk-total-row"><span>GST (5%)</span><span>₹{gst.toFixed(2)}</span></div>
+                <div className="chk-total-row"><span>Items ({items.length})</span><span>{rupees(subtotal)}</span></div>
+                <div className="chk-total-row"><span>GST (5%)</span><span>{rupees(gst)}</span></div>
                 <div className="chk-total-row"><span>Delivery to</span><span>{addr.city || "—"}</span></div>
                 <div className="chk-total-row"><span>Payment via</span><span>{PAYMENT_METHODS.find(m => m.id === paymentMethod)?.label}</span></div>
-                <div className="chk-total-row chk-total-grand"><span>Net Payable</span><span>₹{netPayable.toFixed(2)}</span></div>
+                <div className="chk-total-row chk-total-grand"><span>Net Payable</span><span>{rupees(netPayable)}</span></div>
               </div>
             </div>
           </div>
@@ -213,10 +214,10 @@ function Checkout() {
           <div className="chk-summary-card">
             <p className="chk-summary-title">Order Total</p>
             <div className="chk-summary-rows">
-              <div className="chk-summary-row"><span>Subtotal</span><span>₹{subtotal.toFixed(2)}</span></div>
-              <div className="chk-summary-row"><span>GST</span><span>₹{gst.toFixed(2)}</span></div>
+              <div className="chk-summary-row"><span>Subtotal</span><span>{rupees(subtotal)}</span></div>
+              <div className="chk-summary-row"><span>GST</span><span>{rupees(gst)}</span></div>
             </div>
-            <div className="chk-summary-total"><span>Total</span><span>₹{netPayable.toFixed(2)}</span></div>
+            <div className="chk-summary-total"><span>Total</span><span>{rupees(netPayable)}</span></div>
           </div>
         )}
 
@@ -229,7 +230,7 @@ function Checkout() {
           ) : (
             <button type="button" className="chk-btn-primary" onClick={handleConfirm}>
               <span className="material-symbols-outlined">lock</span>
-              Confirm &amp; Pay ₹{netPayable.toFixed(2)}
+              Confirm &amp; Pay {rupees(netPayable)}
             </button>
           )}
 

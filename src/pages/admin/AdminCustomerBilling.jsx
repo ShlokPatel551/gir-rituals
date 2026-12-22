@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useToast } from "../../context/ToastContext";
 import { downloadCsv, whatsappLink } from "../../lib/adminTools";
+import { formatDate, indiaDate, rupees } from "../../lib/format";
 import "./AdminCustomerBilling.css";
 
 const BILL_STATUS = {
@@ -19,22 +20,13 @@ const NAV_TABS = [
   { key: "transactions",  label: "Transactions"  },
 ];
 
-function fmt(n) {
-  return n != null ? `₹${Number(n).toLocaleString("en-IN")}` : "₹0";
-}
+const fmt = rupees;
 
-function billVariant(bill) {
-  if (bill.status === "paid") return "normal";
-  const due = bill.due_date ? new Date(bill.due_date) : null;
-  if (due && due < new Date()) return "overdue";
-  return "current";
-}
+const ORDER_STATUS = { active: "To deliver", processing: "To deliver", completed: "Delivered", delivered: "Delivered", cancelled: "Cancelled" };
 
 function billStatus(bill) {
   if (bill.status === "paid") return "paid";
-  const due = bill.due_date ? new Date(bill.due_date) : null;
-  if (due && due < new Date()) return "overdue";
-  return "unpaid";
+  return bill.due_date && bill.due_date < indiaDate() ? "overdue" : "unpaid";
 }
 
 function AdminCustomerBilling() {
@@ -58,7 +50,7 @@ function AdminCustomerBilling() {
     }
   }
   const remindLink = (bill) => whatsappLink(data?.phone,
-    `Hello ${data?.firstName}, your Gir Rituals bill for ${bill.period} is ${fmt(bill.amount)}${bill.due_date ? `, due ${bill.due_date}` : ""}. Please pay it in the app under My Bills. Thank you!`);
+    `Hello ${data?.firstName}, your Gir Rituals bill for ${bill.period} is ${fmt(bill.amount)}${bill.due_date ? `, due ${formatDate(bill.due_date)}` : ""}. Please pay it in the app under My Bills. Thank you!`);
 
   const customerName = data ? `${data.firstName} ${data.lastName}`.trim() : id;
   const rawBills     = data?.bills ?? [];
@@ -67,15 +59,13 @@ function AdminCustomerBilling() {
   // Enrich bills with variant + status
   const bills = rawBills.map(b => ({
     ...b,
-    variant: billVariant(b),
+    variant: { paid: "normal", overdue: "overdue", unpaid: "current" }[billStatus(b)],
     billStatus: billStatus(b),
     paidAmt: b.status === "paid" ? b.amount : 0,
   }));
 
   // KPI values
-  const now         = new Date();
-  const thisMonthLabel = now.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
-  const currentBill = bills.find(b => b.period === thisMonthLabel) || bills[0];
+  const currentBill = bills[0]; // newest first
   const totalMonthAmt  = currentBill ? currentBill.amount : 0;
   const totalPaidMonth = currentBill?.status === "paid" ? currentBill.amount : 0;
   const remaining      = totalMonthAmt - totalPaidMonth;
@@ -91,12 +81,12 @@ function AdminCustomerBilling() {
 
   // Individual items from orders
   const items = rawOrders.map(o => ({
-    date:    o.created_at ? new Date(o.created_at).toLocaleDateString("en-IN") : "—",
+    date:    formatDate(o.start_date),
     product: o.product_name,
     qty:     o.qty != null ? String(o.qty) : "—",
     amount:  fmt(o.total),
     id:      o.id,
-    status:  o.status || "—",
+    status:  ORDER_STATUS[o.status] ?? "To deliver",
   }));
 
   function handleTabClick(key) {
@@ -139,24 +129,24 @@ function AdminCustomerBilling() {
       {/* ── KPI grid ── */}
       <div className="cb-kpi-grid">
         <div className="cb-kpi-card">
-          <p className="cb-kpi-label">Total Month Bill Amt</p>
+          <p className="cb-kpi-label">Latest bill</p>
           <h3 className="cb-kpi-value">{fmt(totalMonthAmt)}</h3>
-          <p className="cb-kpi-note">For {thisMonthLabel}</p>
+          <p className="cb-kpi-note">{currentBill ? `For ${currentBill.period}` : "No bills yet"}</p>
         </div>
         <div className="cb-kpi-card">
-          <p className="cb-kpi-label">Total Paid in Month</p>
+          <p className="cb-kpi-label">Paid on latest bill</p>
           <h3 className="cb-kpi-value cb-kpi-paid">{fmt(totalPaidMonth)}</h3>
-          <p className="cb-kpi-note">Current month payments</p>
+          <p className="cb-kpi-note">{currentBill?.paid_date ? `On ${formatDate(currentBill.paid_date)}` : "Nothing paid yet"}</p>
         </div>
         <div className="cb-kpi-card">
-          <p className="cb-kpi-label">Amount Remaining to Pay of Month</p>
+          <p className="cb-kpi-label">Left on latest bill</p>
           <h3 className="cb-kpi-value">{fmt(remaining)}</h3>
-          <p className="cb-kpi-note">{currentBill?.due_date ? `Due by ${currentBill.due_date}` : "—"}</p>
+          <p className="cb-kpi-note">{currentBill?.due_date ? `Due by ${formatDate(currentBill.due_date)}` : "—"}</p>
         </div>
         <div className="cb-kpi-card cb-kpi-card-overdue">
-          <p className="cb-kpi-label cb-kpi-label-error">Total Amt Remaining to Pay Till Current Dt</p>
+          <p className="cb-kpi-label cb-kpi-label-error">Total left to pay</p>
           <h3 className="cb-kpi-value cb-kpi-overdue">{fmt(totalPending)}</h3>
-          <p className="cb-kpi-note cb-kpi-note-error">Includes overdue amounts</p>
+          <p className="cb-kpi-note cb-kpi-note-error">{overdueCount > 0 ? `Includes ${overdueCount} overdue` : "All unpaid bills"}</p>
         </div>
       </div>
 
@@ -188,7 +178,7 @@ function AdminCustomerBilling() {
               </thead>
               <tbody>
                 {bills.length === 0 && (
-                  <tr><td colSpan={6} style={{ textAlign: "center", padding: "2rem", opacity: 0.5 }}>No bills yet</td></tr>
+                  <tr><td colSpan={6} style={{ textAlign: "center", padding: "2rem", color: "#6b7280" }}>No bills yet</td></tr>
                 )}
                 {bills.map(b => {
                   const st = b.billStatus;
@@ -197,9 +187,9 @@ function AdminCustomerBilling() {
                     <tr className={`cb-bill-row cb-bill-${b.variant}`}>
                       <td>
                         <div className={`cb-month-name${st === "overdue" ? " cb-month-error" : ""}`}>{b.period}</div>
-                        {st === "overdue" && <div className="cb-month-note cb-month-note-error">Overdue since {b.due_date}</div>}
-                        {st === "paid"    && <div className="cb-month-note">Paid on {b.paid_date || "—"}</div>}
-                        {st === "unpaid"  && <div className="cb-month-note">Due {b.due_date || "—"}</div>}
+                        {st === "overdue" && <div className="cb-month-note cb-month-note-error">Overdue since {formatDate(b.due_date)}</div>}
+                        {st === "paid"    && <div className="cb-month-note">Paid on {formatDate(b.paid_date)}</div>}
+                        {st === "unpaid"  && <div className="cb-month-note">Due {formatDate(b.due_date)}</div>}
                       </td>
                       <td className={`cb-total-cell${st === "overdue" ? " cb-total-error" : ""}`}>{fmt(b.amount)}</td>
                       <td className={b.status === "paid" ? "cb-paid-cell" : ""}>{fmt(b.paidAmt)}</td>
@@ -209,7 +199,7 @@ function AdminCustomerBilling() {
                         </span>
                       </td>
                       <td style={{ fontSize: "0.8125rem", color: "var(--admin-on-surface-variant)" }}>
-                        {b.due_date || "—"}
+                        {formatDate(b.due_date)}
                       </td>
                       <td className="cb-action-cell">
                         <div className="cb-action-btns">
@@ -258,8 +248,8 @@ function AdminCustomerBilling() {
         <div className="cb-info-bar">
           <span className="material-symbols-outlined cb-info-icon">info</span>
           <p className="cb-info-text">
-            Monthly bill calculation: Subscription deliveries × rate + individual items "Added to month bill".
-            Items already paid individually are <strong>NOT</strong> counted again in the monthly bill.
+            A monthly bill is every day that was not paused × rate, plus GST. One-time orders are paid at checkout and
+            are <strong>not</strong> added to the monthly bill.
           </p>
         </div>
       </section>
@@ -300,7 +290,7 @@ function AdminCustomerBilling() {
               </thead>
               <tbody>
                 {items.length === 0 && (
-                  <tr><td colSpan={6} style={{ textAlign: "center", padding: "2rem", opacity: 0.5 }}>No individual items</td></tr>
+                  <tr><td colSpan={6} style={{ textAlign: "center", padding: "2rem", color: "#6b7280" }}>No individual items</td></tr>
                 )}
                 {items.map(item => (
                   <tr key={item.id}>

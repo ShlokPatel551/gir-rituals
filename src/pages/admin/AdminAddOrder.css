@@ -30,7 +30,7 @@
 
 .aord-crumb-link:hover { color: var(--admin-primary); }
 
-.aord-crumb-sep { font-size: 1rem; color: #c1c8c2; line-height: 1; }
+.aord-crumb-sep { font-size: 1rem; color: #6b7280; line-height: 1; }
 
 .aord-crumb-current {
   font-size: 0.8125rem;
@@ -194,7 +194,7 @@
   top: 50%;
   transform: translateY(-50%);
   font-size: 1.1rem;
-  color: #9aa3a0;
+  color: #6b7280;
   pointer-events: none;
 }
 
@@ -301,10 +301,10 @@
 }
 
 .aord-type-icon { font-size: 1.75rem; color: #1c1b1b; }
-.aord-type-icon-active { color: #ea9147; }
+.aord-type-icon-active { color: #9a5414; }
 
 .aord-type-label { font-size: 0.8125rem; font-weight: 600; color: #1c1b1b; }
-.aord-type-label-active { color: #ea9147; }
+.aord-type-label-active { color: #9a5414; }
 
 /* ── Callouts ── */
 .aord-callout {
@@ -327,7 +327,7 @@
   color: #6f3800;
 }
 
-.aord-callout-amber .material-symbols-outlined { color: #ea9147; }
+.aord-callout-amber .material-symbols-outlined { color: #9a5414; }
 
 .aord-callout-info {
   background: rgba(165, 208, 185, 0.2);
@@ -341,11 +341,11 @@
   background: rgba(234, 145, 71, 0.1);
   border: 1px solid rgba(234, 145, 71, 0.3);
   border-radius: 8px;
-  color: #ea9147;
+  color: #9a5414;
   margin-bottom: 20px;
 }
 
-.aord-callout-credit .material-symbols-outlined { color: #ea9147; }
+.aord-callout-credit .material-symbols-outlined { color: #9a5414; }
 
 .aord-callout-error {
   background: rgba(255, 218, 214, 0.3);
@@ -391,7 +391,7 @@
   top: 50%;
   transform: translateY(-50%);
   font-size: 1.1rem;
-  color: #9aa3a0;
+  color: #6b7280;
   pointer-events: none;
 }
 
@@ -426,7 +426,7 @@
   top: 50%;
   transform: translateY(-50%);
   font-size: 1.1rem;
-  color: #9aa3a0;
+  color: #6b7280;
   pointer-events: none;
 }
 
@@ -489,13 +489,13 @@
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: #9aa3a0;
+  color: #6b7280;
   margin: 0 0 4px;
 }
 
 .aord-sum-val { font-size: 0.875rem; font-weight: 600; color: #1c1b1b; margin: 0; }
 .aord-sum-primary { color: var(--admin-primary); font-weight: 700; }
-.aord-sum-empty { color: #c0c8c4; font-style: italic; font-weight: 400; }
+.aord-sum-empty { color: #6b7280; font-style: italic; font-weight: 400; }
 
 .aord-sum-type {
   display: flex;
@@ -503,10 +503,10 @@
   gap: 6px;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #ea9147;
+  color: #9a5414;
 }
 
-.aord-sum-type-icon { font-size: 1.1rem; color: #ea9147; }
+.aord-sum-type-icon { font-size: 1.1rem; color: #9a5414; }
 
 .aord-sum-pay-row {
   display: flex;
@@ -528,11 +528,11 @@
   gap: 6px;
   font-size: 0.6875rem;
   font-weight: 600;
-  color: #9aa3a0;
+  color: #6b7280;
   margin-bottom: 4px;
 }
 
-.aord-repeats-icon { font-size: 1rem; color: #9aa3a0; }
+.aord-repeats-icon { font-size: 1rem; color: #6b7280; }
 .aord-repeats-val { font-size: 0.875rem; font-weight: 600; color: #1c1b1b; margin: 0; }
 
 /* Grand total */

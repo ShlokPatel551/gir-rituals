@@ -3,67 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import "./AdminOffers.css";
 
-const SEED_OFFERS = [
-  {
-    id: "s1",
-    title: "Monsoon Milk Festival",
-    deal: "₹60/L",
-    subtitle: "A2 Cow Milk — limited days",
-    description: "Get A2 Cow Milk at ₹60/L instead of ₹68/L. One-time purchase only. Limited period.",
-    tags: ["Individual only", "A2 Cow Milk"],
-    dateRange: "20 Jun — 25 Jun 2026",
-    status: "active",
-    headerColor: "#2d6a4f",
-    icon: "water_drop",
-    ordersPlaced: 62,
-    target: 100,
-    targetLabel: "62 orders placed of 100 target",
-  },
-  {
-    id: "s2",
-    title: "Pure Ghee Weekend Deal",
-    deal: "₹550",
-    subtitle: "Ghee 500g — save ₹70",
-    description: "Buy Cow Ghee A2 500g at ₹550 instead of ₹620. Every weekend only.",
-    tags: ["Individual only", "Weekends"],
-    dateRange: "Every Sat-Sun — Jun 2026",
-    status: "active",
-    headerColor: "#d4a017",
-    icon: "opacity",
-    ordersPlaced: 28,
-    target: 60,
-    targetLabel: "28 orders placed of 60 target",
-  },
-  {
-    id: "s3",
-    title: "Summer Curd Special",
-    deal: "₹35/200g",
-    subtitle: "Curd — save ₹10",
-    description: "Fresh Cow Curd at ₹35/200g instead of ₹45.",
-    tags: ["Individual only", "Summer special"],
-    dateRange: "Starts 1 Jul 2026",
-    status: "upcoming",
-    headerColor: "#8e6b41",
-    icon: "local_drink",
-    countdown: "Starts in 21 days",
-  },
-  {
-    id: "s4",
-    title: "Holi Dhamaka Offer",
-    deal: "₹55/L",
-    subtitle: "Holi special milk offer",
-    description: "Fresh Cow Milk at ₹55/L for 3 days during Holi.",
-    tags: ["Individual only", "Festival"],
-    dateRange: "13 Mar — 15 Mar 2026",
-    status: "expired",
-    headerColor: "#6b7280",
-    icon: "water_drop",
-    ordersPlaced: 210,
-    target: 210,
-    targetLabel: "210 orders — 100% target reached",
-  },
-];
-
 const TABS = [
   { key: "all",      label: "All" },
   { key: "active",   label: "Active" },
@@ -107,7 +46,7 @@ function normalizeOffer(o) {
 
 function AdminOffers() {
   const navigate = useNavigate();
-  const [offers, setOffers]   = useState(SEED_OFFERS);
+  const [offers, setOffers]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
   const [tab, setTab] = useState("all");
@@ -117,9 +56,9 @@ function AdminOffers() {
       setLoading(true);
       setError(null);
       const data = await api.adminOffers();
-      setOffers(data.length > 0 ? data.map(normalizeOffer) : SEED_OFFERS);
+      setOffers(data.map(normalizeOffer));
     } catch {
-      // keep seed data on failure so UI is never empty
+      setError("Could not load offers. Please refresh the page.");
     } finally {
       setLoading(false);
     }
@@ -130,11 +69,6 @@ function AdminOffers() {
   const handleStop = async (offer) => {
     if (!window.confirm(`Stop "${offer.title}"? This will end the offer for customers.`)) return;
     try {
-      if (String(offer.id).startsWith("s")) {
-        // seed data — just remove from local state
-        setOffers(prev => prev.filter(o => o.id !== offer.id));
-        return;
-      }
       await api.adminUpdateOffer(offer.id, { status: "expired" });
       setOffers(prev => prev.map(o => o.id === offer.id ? { ...o, status: "expired" } : o));
     } catch (e) {
@@ -145,10 +79,6 @@ function AdminOffers() {
   const handleDelete = async (offer) => {
     if (!window.confirm(`Delete "${offer.title}"? This cannot be undone.`)) return;
     try {
-      if (String(offer.id).startsWith("s")) {
-        setOffers(prev => prev.filter(o => o.id !== offer.id));
-        return;
-      }
       await api.adminDeleteOffer(offer.id);
       setOffers(prev => prev.filter(o => o.id !== offer.id));
     } catch (e) {
@@ -273,7 +203,7 @@ function AdminOffers() {
           ))}
           {visible.length === 0 && (
             <div className="of-empty">
-              <span className="material-symbols-outlined" style={{ fontSize: 40, color: "#9ca3af" }}>local_activity</span>
+              <span className="material-symbols-outlined" style={{ fontSize: 40, color: "#6b7280" }}>local_activity</span>
               <p>No {tab === "all" ? "" : tab} offers yet.</p>
               <button type="button" className="of-create-btn" onClick={() => navigate("/admin/offers/create")}>
                 Create first offer

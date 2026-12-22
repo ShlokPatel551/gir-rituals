@@ -149,7 +149,7 @@ function AdminAddCustomer() {
               <div className="aord-field">
                 <label className="aord-label">State</label>
                 <div className="aord-select-wrap">
-                  <select className="aord-input aord-select" value={state} onChange={e => setState(e.target.value)}>
+                  <select aria-label="State" className="aord-input aord-select" value={state} onChange={e => setState(e.target.value)}>
                     {STATES.map(s => <option key={s}>{s}</option>)}
                   </select>
                   <span className="material-symbols-outlined aord-sel-arrow">expand_more</span>
@@ -239,7 +239,7 @@ function AdminAddCustomer() {
                 {avatarLabel}
               </div>
               <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9375rem", color: "#1c1b1b", textAlign: "center" }}>
-                {name.trim() || <span style={{ color: "#c0c8c4", fontStyle: "italic", fontWeight: 400 }}>No name</span>}
+                {name.trim() || <span style={{ color: "#6b7280", fontStyle: "italic", fontWeight: 400 }}>No name</span>}
               </p>
             </div>
 
