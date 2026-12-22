@@ -12,7 +12,7 @@ import { indiaDate } from '../lib/dates.js';
 
 const router = Router();
 
-const REFRESH_COOKIE = 'gir_refresh_token';
+const REFRESH_COOKIE = 'gir_admin_refresh_token'; // separate from the customer login, so one browser can hold both
 const REFRESH_COOKIE_OPTS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
@@ -352,6 +352,7 @@ router.get('/deliveries', requireAdmin, (req, res) => {
     SELECT
       s.id       AS sub_id,
       s.start_date,
+      s.frequency,
       s.quantity,
       p.name     AS product_name,
       p.price,
@@ -380,7 +381,7 @@ router.get('/deliveries', requireAdmin, (req, res) => {
   const customerMap = {};
   for (const s of subs) {
     // Same rules as the customer's own schedule: not before it starts, and paused only on paused days
-    const day = subscriptionDays({ id: s.sub_id, start_date: s.start_date }, String(date).slice(0, 7)).find(d => d.date === date);
+    const day = subscriptionDays({ id: s.sub_id, start_date: s.start_date, frequency: s.frequency }, String(date).slice(0, 7)).find(d => d.date === date);
     if (!day) continue;
 
     if (!customerMap[s.client_id]) {

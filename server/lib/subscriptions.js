@@ -26,16 +26,33 @@ export function setSubscriptionStatus(id, status) {
 export const BILLABLE = `(s.status IN ('active','paused')
     OR (s.status='cancelled' AND EXISTS (SELECT 1 FROM subscription_pauses sp WHERE sp.subscription_id=s.id)))`;
 
+// Delivery plans a customer can choose. Keep in sync with src/lib/plans.js
+export const PLANS = {
+  daily:     'daily',
+  alternate: 'alternate-day',
+  weekend:   'weekend',
+};
+
+const utc = (date) => Date.parse(`${date}T00:00:00Z`);
+
+// Whether the plan has a delivery on this day. Alternate days are counted from the start day.
+function isDue(sub, date) {
+  if (sub.frequency === 'weekend') return [0, 6].includes(new Date(utc(date)).getUTCDay());
+  if (sub.frequency === 'alternate')
+    return Math.round((utc(date) - utc(sub.start_date || '2026-01-01')) / 86400000) % 2 === 0;
+  return true;
+}
+
 export function daysInMonth(period) {
   const [year, month] = period.split('-').map(Number);
   return new Date(year, month, 0).getDate(); // month is 1-based
 }
 
 /**
- * Every day of a month (YYYY-MM) since the subscription started, as { date, status, billable }.
+ * Every delivery day of a month (YYYY-MM) since the subscription started, as { date, status, billable }.
  * status is 'delivered', 'paused' or 'active'. Days marked paused, or while the subscription was
  * stopped, are not billable; a day marked delivered always is. Used for both bills and the
- * customer's schedule, so the two agree.
+ * customer's schedule, so the two agree. sub needs id, start_date and frequency.
  */
 export function subscriptionDays(sub, period) {
   const marked = new Map(
@@ -49,6 +66,7 @@ export function subscriptionDays(sub, period) {
     const date = `${period}-${String(d).padStart(2, '0')}`;
     if (sub.start_date && date < sub.start_date) continue;
     const mark    = marked.get(date);
+    if (!isDue(sub, date) && mark !== 'delivered') continue; // not a day of this plan
     const stopped = mark === 'paused' || pauses.some(p => p.from_date <= date && (!p.to_date || date <= p.to_date));
     const status  = mark === 'delivered' ? 'delivered' : stopped ? 'paused' : 'active';
     days.push({ date, status, billable: status !== 'paused' });

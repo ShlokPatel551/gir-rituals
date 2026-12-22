@@ -3,40 +3,42 @@ const BASE = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api
 // ── In-memory token store ──────────────────────────────────────────
 // Access tokens are NEVER written to localStorage (XSS risk).
 // The HttpOnly refresh cookie handles persistence across page loads.
-let _token = null;
+// Admin and customer logins are separate, so both can be open in one browser.
+const _tokens = { admin: null, customer: null };
 
-export function setToken(token) { _token = token; }
-export function clearToken()    { _token = null; }
-export function getToken()      { return _token; }
+export function setToken(token, who = 'customer') { _tokens[who] = token; }
+export function clearToken(who = 'customer')      { _tokens[who] = null; }
 
 // ── Singleton refresh promise (prevents concurrent refresh races) ──
-let _refreshPromise = null;
+const _refreshing = { admin: null, customer: null };
 
-async function doRefresh() {
-  if (_refreshPromise) return _refreshPromise;
-  _refreshPromise = fetch(`${BASE}/auth/refresh`, {
+async function doRefresh(who) {
+  if (_refreshing[who]) return _refreshing[who];
+  _refreshing[who] = fetch(`${BASE}/auth/refresh`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ admin: who === 'admin' }),
   })
     .then(r => r.json())
     .then(data => {
       if (!data.token) throw new Error('Refresh failed');
-      setToken(data.token);
+      setToken(data.token, who);
       return data.token;
     })
-    .finally(() => { _refreshPromise = null; });
-  return _refreshPromise;
+    .finally(() => { _refreshing[who] = null; });
+  return _refreshing[who];
 }
 
 // Exported so AppContext can call it on mount to restore session from cookie
-export async function refreshSession() {
-  return doRefresh();
+export async function refreshSession(who = 'customer') {
+  return doRefresh(who);
 }
 
 async function request(path, options = {}, _isRetry = false) {
   const { method = 'GET', body, headers = {} } = options;
-  const token = _token;
+  const who   = path.startsWith('/admin/') ? 'admin' : 'customer';
+  const token = _tokens[who];
   const res = await fetch(`${BASE}${path}`, {
     method,
     credentials: 'include',
@@ -49,13 +51,14 @@ async function request(path, options = {}, _isRetry = false) {
   });
 
   // Auto-refresh on 401, but not if this is already a retry or the refresh endpoint itself
-  if (res.status === 401 && !_isRetry && path !== '/auth/refresh') {
+  // A 401 without a token is a wrong password or code, which the page itself explains
+  if (res.status === 401 && token && !_isRetry) {
     try {
-      await doRefresh();
+      await doRefresh(who);
       return request(path, options, true);
     } catch {
-      clearToken();
-      window.location.href = '/';
+      clearToken(who);
+      window.location.href = who === 'admin' ? '/admin/login' : '/';
       throw new Error('Session expired. Please log in again.');
     }
   }
@@ -69,7 +72,7 @@ export const api = {
   // Auth
   login:           (email, password, rememberMe)  => request('/auth/login',           { method: 'POST', body: { email, password, rememberMe: !!rememberMe } }),
   register:        (data)                         => request('/auth/register',         { method: 'POST', body: data }),
-  logout:          ()                             => request('/auth/logout',           { method: 'POST' }),
+  logout:          (admin = false)                => request('/auth/logout',           { method: 'POST', body: { admin } }),
   sendOtp:         (identifier)                   => request('/auth/otp/send',         { method: 'POST', body: { identifier } }),
   verifyOtp:       (identifier, code)             => request('/auth/otp/verify',       { method: 'POST', body: { identifier, code } }),
   config:          ()                             => request('/config'),

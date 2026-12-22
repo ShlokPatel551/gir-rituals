@@ -1,8 +1,9 @@
 import { rupees } from "../lib/format";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
+import { SubscribePlans } from "../components/SubscribePlans";
 const RECIPES = {
   milk: [
     {
@@ -48,11 +49,11 @@ const RECIPES = {
 function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { addToCart, createRitual, favourites, toggleFavourite, products } = useApp();
+  const { addToCart, favourites, toggleFavourite, products } = useApp();
   const { showToast } = useToast();
   const [openRecipe, setOpenRecipe] = useState(null);
   const [subscribeModal, setSubscribeModal] = useState(false);
-  const [subQty, setSubQty] = useState(1);
+  const closePlans = useCallback(() => setSubscribeModal(false), []);
   const product = products.find((p) => p.id === id);
   if (!product) {
     return <div className="empty-state">
@@ -65,15 +66,6 @@ function ProductDetail() {
   const handleAddToCart = () => {
     addToCart(product.id);
     showToast(`${product.name} added to cart!`);
-  };
-  const handleSubscribe = async () => {
-    try {
-      await createRitual(product.id, subQty);
-      showToast(`Subscribed to ${product.name}! Deliveries start tomorrow.`);
-    } catch (err) {
-      showToast(err.message, "error");
-    }
-    setSubscribeModal(false);
   };
   return <div>
       <button type="button" className="btn btn-ghost" onClick={() => navigate(-1)} style={{ marginBottom: "1rem" }}>
@@ -190,34 +182,7 @@ function ProductDetail() {
       {
     /* Subscribe modal */
   }
-      {subscribeModal && <div className="modal-overlay" onClick={() => setSubscribeModal(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <h3>Subscribe to {product.name}</h3>
-            <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", margin: "0.5rem 0 1rem" }}>
-              Add to your daily deliveries — starts tomorrow.
-            </p>
-            <div className="form-group">
-              <label>Daily quantity ({product.unit})</label>
-              <input aria-label="Daily quantity"
-    type="number"
-    min={1}
-    value={subQty}
-    onChange={(e) => setSubQty(Number(e.target.value))}
-  />
-            </div>
-            <p style={{ fontSize: "0.85rem", color: "var(--green-700)", fontWeight: 600, marginBottom: "1rem" }}>
-              {rupees(product.price * subQty)}/{product.unit} per day
-            </p>
-            <div style={{ display: "flex", gap: "0.75rem" }}>
-              <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setSubscribeModal(false)}>
-                Cancel
-              </button>
-              <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={handleSubscribe}>
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>}
+      {subscribeModal && <SubscribePlans product={product} onClose={closePlans} />}
     </div>;
 }
 export {

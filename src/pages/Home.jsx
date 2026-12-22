@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { formatDate, indiaDate, offerEnd, rupees } from "../lib/format";
+import { nextDelivery, planOf } from "../lib/plans";
 import "./Home.css";
 
 /* ── Lifestyle images (AIDA-generated, same palette as reference design) ── */
@@ -103,7 +104,10 @@ function Home() {
     navigate("/cart");
   };
 
-  const activeRitual = rituals.find(r => r.status !== "Paused" && r.status !== "Cancelled");
+  const [activeRitual] = rituals
+    .filter(r => r.status !== "Paused" && r.status !== "Cancelled")
+    .map(r => ({ ...r, next: nextDelivery(r.frequency, r.startDate) }))
+    .sort((a, b) => a.next.localeCompare(b.next));
   const activeProduct = activeRitual ? products.find(p => p.id === activeRitual.productId) : null;
 
   const unpaid    = bills.filter(b => b.status !== "paid");
@@ -160,7 +164,7 @@ function Home() {
             <div className="h-delivery-body">
               <div className="h-delivery-tags">
                 <span className="h-tag-upcoming">{activeRitual ? "UPCOMING DELIVERY" : "NO DAILY DELIVERY"}</span>
-                {activeRitual && <span className="h-delivery-when">• Tomorrow morning</span>}
+                {activeRitual && <span className="h-delivery-when">• {activeRitual.next === indiaDate(1) ? "Tomorrow morning" : formatDate(activeRitual.next, { weekday: "short", day: "numeric", month: "short" })}</span>}
               </div>
               <h3 className="h-delivery-title">
                 {activeRitual ? activeProduct?.name ?? "Your daily ritual" : "Fresh A2 milk at your door every morning"}
@@ -346,7 +350,7 @@ function Home() {
 
                   <h4 className="h-ritual-name">{product?.name}</h4>
                   <p className="h-ritual-qty">
-                    Quantity: {ritual.quantity} {product?.unit} / Day
+                    Quantity: {ritual.quantity} {product?.unit} · {planOf(ritual.frequency).name}
                   </p>
 
                   <div className="h-ritual-actions">

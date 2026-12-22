@@ -40,7 +40,7 @@ export function generateBillsForPeriod(period, logger) {
 
     // Get all subscriptions for this user active in the period
     const subs = db.prepare(`
-      SELECT s.id, s.quantity, s.start_date,
+      SELECT s.id, s.quantity, s.start_date, s.frequency,
              p.name AS product_name, p.price, p.unit
       FROM subscriptions s
       JOIN products p ON p.id = s.product_id

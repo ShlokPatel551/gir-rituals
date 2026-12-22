@@ -12,6 +12,8 @@ import { asyncRoute } from '../lib/asyncRoute.js';
 const router = Router();
 
 const REFRESH_COOKIE = 'gir_refresh_token';
+const ADMIN_REFRESH_COOKIE = 'gir_admin_refresh_token';
+const cookieFor = (req) => (req.body?.admin === true ? ADMIN_REFRESH_COOKIE : REFRESH_COOKIE);
 
 function refreshCookieOpts(maxAge) {
   return {
@@ -137,18 +139,23 @@ router.post('/register', (req, res) => {
 
 // POST /api/auth/refresh  — uses HttpOnly cookie
 router.post('/refresh', (req, res) => {
-  const rawToken = req.cookies?.[REFRESH_COOKIE];
+  const cookie   = cookieFor(req);
+  const rawToken = req.cookies?.[cookie];
   if (!rawToken) return res.status(401).json({ error: 'No refresh token' });
 
   const hash   = createHash('sha256').update(rawToken).digest('hex');
   const stored = db.prepare('SELECT * FROM refresh_tokens WHERE token_hash=?').get(hash);
 
-  if (!stored) return res.status(401).json({ error: 'Invalid refresh token' });
+  // An admin login never opens the customer pages, or the other way round
+  if (!stored || !!stored.is_admin !== (cookie === ADMIN_REFRESH_COOKIE)) {
+    res.clearCookie(cookie, { path: '/api/auth' });
+    return res.status(401).json({ error: 'Invalid refresh token' });
+  }
 
   // Token reuse detection: if already revoked, someone may have stolen it — invalidate all sessions
   if (stored.revoked) {
     revokeAllUserTokens(stored.user_id);
-    res.clearCookie(REFRESH_COOKIE, { path: '/api/auth' });
+    res.clearCookie(cookie, { path: '/api/auth' });
     return res.status(401).json({ error: 'Token reuse detected. All sessions have been revoked.' });
   }
 
@@ -176,7 +183,7 @@ router.post('/refresh', (req, res) => {
   db.prepare(
     'INSERT INTO refresh_tokens (user_id, token_hash, is_admin, expires_at, user_agent, ip_address) VALUES (?,?,?,?,?,?)'
   ).run(stored.user_id, newHash, stored.is_admin, exp, ua, ip);
-  res.cookie(REFRESH_COOKIE, newRaw, refreshCookieOpts(originalTtl));
+  res.cookie(cookie, newRaw, refreshCookieOpts(originalTtl));
 
   let payload;
   if (stored.is_admin) {
@@ -191,12 +198,13 @@ router.post('/refresh', (req, res) => {
 
 // POST /api/auth/logout  — revokes refresh token and clears cookie
 router.post('/logout', (req, res) => {
-  const rawToken = req.cookies?.[REFRESH_COOKIE];
+  const cookie   = cookieFor(req);
+  const rawToken = req.cookies?.[cookie];
   if (rawToken) {
     const hash = createHash('sha256').update(rawToken).digest('hex');
     db.prepare('UPDATE refresh_tokens SET revoked=1 WHERE token_hash=?').run(hash);
   }
-  res.clearCookie(REFRESH_COOKIE, { path: '/api/auth' });
+  res.clearCookie(cookie, { path: '/api/auth' });
   res.json({ success: true });
 });
 

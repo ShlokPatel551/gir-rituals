@@ -1,8 +1,9 @@
 import { rupees } from "../lib/format";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
+import { SubscribePlans } from "../components/SubscribePlans";
 import "./Products.css";
 
 /* ── Lifestyle images per product id ─────────────────────────────────────── */
@@ -33,7 +34,7 @@ const CATEGORIES = [
 ];
 
 /* ── Single product card ─────────────────────────────────────────────────── */
-function ProductCard({ p, isFav, onToggleFav, onAddToCart }) {
+function ProductCard({ p, isFav, onToggleFav, onAddToCart, onSubscribe }) {
   const [qty, setQty]     = useState(1);
   const [subOn, setSubOn] = useState(false);
   const img   = PRODUCT_IMGS[p.id];
@@ -106,6 +107,8 @@ function ProductCard({ p, isFav, onToggleFav, onAddToCart }) {
                 type="button"
                 className={`pc-toggle${subOn ? " pc-toggle-on" : ""}`}
                 onClick={() => setSubOn(s => !s)}
+                role="switch"
+                aria-checked={subOn}
                 aria-label="Toggle subscription"
               >
                 <div className={`pc-knob${subOn ? " pc-knob-on" : ""}`} />
@@ -116,7 +119,7 @@ function ProductCard({ p, isFav, onToggleFav, onAddToCart }) {
           <button
             type="button"
             className="pc-add-btn"
-            onClick={() => onAddToCart(p.id, p.name, qty)}
+            onClick={() => subOn ? onSubscribe(p, qty) : onAddToCart(p.id, p.name, qty)}
           >
             Add to Cart
           </button>
@@ -134,6 +137,8 @@ function Products() {
   const [search,   setSearch]   = useState("");
   const [sort,     setSort]     = useState("default");
   const [category, setCategory] = useState("all");
+  const [subscribing, setSubscribing] = useState(null); // { product, qty } while choosing a plan
+  const closePlans = useCallback(() => setSubscribing(null), []);
 
   const handleAddToCart = (id, name, qty) => {
     for (let i = 0; i < qty; i++) addToCart(id);
@@ -256,6 +261,7 @@ function Products() {
                   isFav={favourites.includes(p.id)}
                   onToggleFav={handleToggleFav}
                   onAddToCart={handleAddToCart}
+                  onSubscribe={(product, qty) => setSubscribing({ product, qty })}
                 />
               ))}
             </div>
@@ -297,6 +303,10 @@ function Products() {
           </div>
         </div>
       </div>
+
+      {subscribing && (
+        <SubscribePlans product={subscribing.product} initialQty={subscribing.qty} onClose={closePlans} />
+      )}
     </div>
   );
 }
