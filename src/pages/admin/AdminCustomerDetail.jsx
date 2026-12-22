@@ -4,7 +4,7 @@ import { api } from "../../lib/api";
 import { useToast } from "../../context/ToastContext";
 import { whatsappLink } from "../../lib/adminTools";
 import { formatDate, indiaDate, rupees } from "../../lib/format";
-import { planOf } from "../../lib/plans";
+import { planOf, timeOf } from "../../lib/plans";
 import "./AdminCustomerDetail.css";
 
 const fmt     = (amount) => (amount != null ? rupees(amount) : "—");
@@ -368,7 +368,7 @@ function AdminCustomerDetail() {
               </div>
               <div className="cd-sub-meta-grid">
                 <div className="cd-sub-meta-item"><p className="cd-sub-meta-label">Started</p><p className="cd-sub-meta-val">{fmtDate(activeSub.start_date, { day: "2-digit", month: "short", year: "numeric" })}</p></div>
-                <div className="cd-sub-meta-item"><p className="cd-sub-meta-label">Frequency</p><p className="cd-sub-meta-val">{planOf(activeSub.frequency).name}</p></div>
+                <div className="cd-sub-meta-item"><p className="cd-sub-meta-label">Frequency</p><p className="cd-sub-meta-val">{planOf(activeSub.frequency).name}, {timeOf(activeSub.delivery_time).label}</p></div>
                 <div className="cd-sub-meta-item"><p className="cd-sub-meta-label">Unit Price</p><p className="cd-sub-meta-val cd-sub-meta-amount">{fmt(activeSub.product_price)}</p></div>
                 <div className="cd-sub-meta-item"><p className="cd-sub-meta-label">Quantity</p><p className="cd-sub-meta-val">{activeSub.quantity} {activeSub.product_unit || ""}</p></div>
               </div>

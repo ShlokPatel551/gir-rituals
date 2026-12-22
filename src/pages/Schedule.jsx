@@ -4,7 +4,8 @@ import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { api } from "../lib/api";
 import { formatDate, indiaDate, rupees } from "../lib/format";
-import { MAX_DAYS_AHEAD, PLANS, nextDelivery, planOf } from "../lib/plans";
+import { cartTotals } from "../lib/cartTotals";
+import { DELIVERY_TIMES, MAX_DAYS_AHEAD, PLANS, deliveryDays, nextDelivery, planOf, timeOf } from "../lib/plans";
 import { DeliveryAddress, useDeliveryAddress } from "../components/DeliveryAddress";
 import "./Schedule.css";
 
@@ -20,6 +21,7 @@ const STATUS_LABEL = {
   delivered:   "Delivered",
   paused:      "Paused",
   scheduled:   "Scheduled",
+  incart:      "In cart", // a subscription the customer has not checked out yet
   unconfirmed: "Not confirmed", // past day the farm has not marked as delivered
 };
 
@@ -52,10 +54,24 @@ function amountOf(e) {
 // One status for the whole day: delivered once anything is, paused only if everything is
 function dayStatus(entries) {
   if (entries.length === 0) return null;
-  for (const s of ["delivered", "unconfirmed", "scheduled"])
+  for (const s of ["delivered", "unconfirmed", "scheduled", "incart"])
     if (entries.some(e => e.status === s)) return s;
   return "paused";
 }
+
+// Subscriptions waiting in the cart, in the same shape as the server's schedule entries
+function cartEntries(items, month) {
+  return items.filter(i => i.deliveryType === "ritual").flatMap(i =>
+    deliveryDays(i.frequency, i.startDate, month).map(date => ({
+      date, subscriptionId: i.key, productId: i.productId, productName: i.name, unit: i.unit,
+      qty: i.quantity, rate: i.price, status: "incart", billable: true,
+      frequency: i.frequency, deliveryTime: i.deliveryTime,
+    }))
+  );
+}
+
+// "Pure Gir Cow Milk" does not fit in a calendar day, "Milk" does
+const shortName = (name) => name.trim().split(/\s+/).pop();
 
 function useSchedule(month) {
   const [result, setResult] = useState({ month: null, data: null, error: "" });
@@ -78,15 +94,17 @@ function useSchedule(month) {
 const canStartOn = (date) => date >= indiaDate(1) && date <= indiaDate(MAX_DAYS_AHEAD);
 
 function AddDelivery({ formRef, subscriptions, ready, startDate, onStartDate, onAdded }) {
-  const { products, createRitual } = useApp();
+  const { products, cart, addPlanToCart } = useApp();
   const { showToast } = useToast();
   const [chosen, setChosen] = useState("");
   const [plan,   setPlan]   = useState("daily");
+  const [time,   setTime]   = useState(DELIVERY_TIMES[0].key);
   const [qty,    setQty]    = useState(1);
   const [busy,   setBusy]   = useState(false);
   const [error,  setError]  = useState("");
 
-  const taken     = new Set(subscriptions.map(s => s.productId));
+  const inCart    = cart.filter(c => c.deliveryType === "ritual");
+  const taken     = new Set([...subscriptions, ...inCart].map(s => s.productId));
   const available = products.filter(p => !taken.has(p.id));
   const product   = available.find(p => p.id === chosen) ?? available[0];
   const address   = useDeliveryAddress();
@@ -97,13 +115,12 @@ function AddDelivery({ formRef, subscriptions, ready, startDate, onStartDate, on
     setError("");
     try {
       await address.save();
-      await createRitual(product.id, qty, startDate, plan);
-      const first = nextDelivery(plan, startDate);
-      showToast(`${product.name} starts on ${formatDate(first)}.`);
+      addPlanToCart(product.id, { quantity: qty, frequency: plan, startDate, deliveryTime: time });
+      showToast(`${product.name} (${planOf(plan).name}) added to your cart. Check out to confirm it.`);
       setChosen("");
       setQty(1);
       setPlan("daily");
-      onAdded(first);
+      onAdded(nextDelivery(plan, startDate));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -115,7 +132,7 @@ function AddDelivery({ formRef, subscriptions, ready, startDate, onStartDate, on
     <form ref={formRef} className="sc-card sc-add-card" onSubmit={submit}>
       <h5 className="sc-add-title">Add a delivery</h5>
       {!ready ? <p className="sc-add-note">Loading…</p>
-        : !product ? <p className="sc-add-note">All our products are already in your schedule.</p>
+        : !product ? <p className="sc-add-note">All our products are already in your schedule or cart.</p>
         : (
         <>
           <label className="sc-add-field">
@@ -142,14 +159,20 @@ function AddDelivery({ formRef, subscriptions, ready, startDate, onStartDate, on
                 onChange={e => onStartDate(e.target.value)} />
             </label>
           </div>
+          <label className="sc-add-field">
+            Delivery time
+            <select value={time} onChange={e => setTime(e.target.value)}>
+              {DELIVERY_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+            </select>
+          </label>
           <p className="sc-add-note">
-            {startDate && <>First delivery: {formatDate(nextDelivery(plan, startDate))}. </>}
-            {rupees(product.price * (qty || 0))} per delivery before GST, added to your monthly bill. Nothing to pay now, and you can pause anytime.
+            {startDate && <>First delivery: {formatDate(nextDelivery(plan, startDate))}, {timeOf(time).label}. </>}
+            {rupees(product.price * (qty || 0))} per delivery before GST, added to your monthly bill. You can pause anytime.
           </p>
           <DeliveryAddress address={address} />
           {error && <p className="sc-add-error" role="alert">{error}</p>}
           <button type="submit" className="sc-btn-primary sc-add-btn" disabled={busy || !address.saved}>
-            {busy ? "Adding…" : "Start delivery"}
+            {busy ? "Adding…" : "Add to cart"}
           </button>
           <p className="sc-add-note">Need something just once? <Link to="/products">Order it from Products</Link>.</p>
         </>
@@ -161,7 +184,7 @@ function AddDelivery({ formRef, subscriptions, ready, startDate, onStartDate, on
 /* ── Main Schedule ───────────────────────────────────────────── */
 function Schedule() {
   const today = useMemo(indiaToday, []);
-  const { loadUserData } = useApp();
+  const { loadUserData, cart, products } = useApp();
   const { showToast } = useToast();
 
   const [viewMonth,   setViewMonth]   = useState(today.getMonth());
@@ -201,9 +224,13 @@ function Schedule() {
 
   const byDate = useMemo(() => {
     const map = {};
-    for (const e of data?.entries ?? []) (map[e.date] ??= []).push(e);
+    const waiting = cartEntries(cartTotals(cart, products).items, monthKey(viewMonth, viewYear));
+    for (const e of [...(data?.entries ?? []), ...waiting]) (map[e.date] ??= []).push(e);
+    // Earliest delivery first; ones without a chosen time come first
+    for (const list of Object.values(map)) list.sort((a, b) => (a.deliveryTime ?? "").localeCompare(b.deliveryTime ?? ""));
     return map;
-  }, [data]);
+  }, [data, cart, products, viewMonth, viewYear]);
+  const waitingCount = cart.filter(c => c.deliveryType === "ritual").length;
   const entriesOn = (day) => byDate[dateKey(day, viewMonth, viewYear)] ?? [];
 
   const allEntries     = data?.entries ?? [];
@@ -211,7 +238,7 @@ function Schedule() {
   const statuses       = allDays.map(d => dayStatus(entriesOn(d)));
   const deliveredCount = statuses.filter(s => s === "delivered").length;
   const pausedCount    = statuses.filter(s => s === "paused").length;
-  const plannedCount   = statuses.filter(s => s && s !== "paused").length;
+  const plannedCount   = statuses.filter(s => s && s !== "paused" && s !== "incart").length;
   const cost      = (list) => list.reduce((sum, e) => sum + amountOf(e), 0);
   const soFar     = cost(allEntries.filter(e => e.date <= data.today));
   const projected = cost(allEntries);
@@ -233,8 +260,6 @@ function Schedule() {
     setViewMonth(m - 1);
     setSelectedDay(d);
     setStartDate(indiaDate(1));
-    reload();
-    loadUserData();
   };
 
   const handleToggle = async (sub) => {
@@ -270,6 +295,16 @@ function Schedule() {
         </div>
       </div>
 
+      {waitingCount > 0 && (
+        <div className="sc-cart-note">
+          <span className="material-symbols-outlined" aria-hidden="true">shopping_cart</span>
+          <p>
+            <strong>{waitingCount} subscription{waitingCount > 1 ? "s" : ""} in your cart.</strong> Shown on the calendar as “In cart”. Deliveries start only after you check out.
+          </p>
+          <Link to="/cart" className="sc-btn-primary">Go to cart</Link>
+        </div>
+      )}
+
       {/* ══ BODY ══ */}
       <div className="sc-body">
 
@@ -295,6 +330,7 @@ function Schedule() {
                 <span className="sc-legend-item sc-legend-paused">Paused</span>
                 <span className="sc-legend-item sc-legend-scheduled">Scheduled</span>
                 <span className="sc-legend-item sc-legend-unconfirmed">Not confirmed</span>
+                <span className="sc-legend-item sc-legend-incart">In cart</span>
               </div>
             </div>
 
@@ -314,6 +350,7 @@ function Schedule() {
               {/* Current-month day buttons */}
               {allDays.map(day => {
                 const status  = statuses[day - 1];
+                const list    = entriesOn(day);
                 const isToday = isCurrentMonth && day === today.getDate();
                 const isSel   = day === selectedDay;
                 return (
@@ -329,6 +366,14 @@ function Schedule() {
                   >
                     <span className={`sc-day-num${isSel ? " sc-day-num-sel" : ""}`}>{day}</span>
                     {status && <span className={`sc-dot sc-dot-${status}`} />}
+                    {list.slice(0, 2).map(e => (
+                      <span key={e.subscriptionId} className={`sc-chip sc-chip-${e.status}`}
+                        title={`${e.qty} × ${e.productName}, ${timeOf(e.deliveryTime).label}, ${STATUS_LABEL[e.status]}`}>
+                        <strong>{e.qty} × {shortName(e.productName)}</strong>
+                        <span>{timeOf(e.deliveryTime).short}</span>
+                      </span>
+                    ))}
+                    {list.length > 2 && <span className="sc-chip-more">+{list.length - 2} more</span>}
                   </button>
                 );
               })}
@@ -382,7 +427,8 @@ function Schedule() {
                             />}
                             <div>
                               <p className="sc-product-name">{e.productName}</p>
-                              <p className="sc-product-sub">{e.unit}</p>
+                              <p className="sc-product-sub">{e.unit} · {planOf(e.frequency).name}</p>
+                              <p className="sc-product-time">{selDateStr}, {timeOf(e.deliveryTime).label}</p>
                             </div>
                           </div>
                         </td>
@@ -464,7 +510,7 @@ function Schedule() {
               <div key={sub.id} className="sc-ritual-row">
                 <div>
                   <p className="sc-product-name">{sub.productName}</p>
-                  <p className="sc-product-sub">{sub.quantity} × {sub.unit} · {planOf(sub.frequency).name}{sub.status === "paused" ? " · Paused" : ""}</p>
+                  <p className="sc-product-sub">{sub.quantity} × {sub.unit} · {planOf(sub.frequency).name} · {timeOf(sub.deliveryTime).label}{sub.status === "paused" ? " · Paused" : ""}</p>
                 </div>
                 <button
                   type="button"
@@ -529,7 +575,7 @@ function DayDetail() {
         <div key={e.subscriptionId} className="sc-card" style={{ marginTop: "1rem" }}>
           <strong>{e.productName}</strong>
           <p style={{ margin: "0.5rem 0", color: "#414846" }}>
-            Qty: {e.qty} × {e.unit}&nbsp;·&nbsp;Rate: {rupees(e.rate)}&nbsp;·&nbsp;Total: {rupees(amountOf(e))}
+            Qty: {e.qty} × {e.unit}&nbsp;·&nbsp;Rate: {rupees(e.rate)}&nbsp;·&nbsp;Total: {rupees(amountOf(e))}&nbsp;·&nbsp;{timeOf(e.deliveryTime).label}
           </p>
           <span className={`sc-badge sc-badge-${e.status}`}>{STATUS_LABEL[e.status]}</span>
         </div>

@@ -1,8 +1,11 @@
-import { rupees } from "../lib/format";
+import { useCallback, useState } from "react";
+import { formatDate, rupees } from "../lib/format";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { cartTotals } from "../lib/cartTotals";
+import { nextDelivery, planOf, timeOf } from "../lib/plans";
+import { SubscribePlans } from "../components/SubscribePlans";
 import "./Cart.css";
 
 /* ── Product images ─────────────────────────────────────────── */
@@ -21,7 +24,8 @@ function imgKey(productId = "") {
 }
 
 /* ── Product Card ────────────────────────────────────────────── */
-function CartProductCard({ item, onQtyChange, onRemove, deliveryType, onTypeChange }) {
+function CartProductCard({ item, onQtyChange, onRemove, onChoosePlan, onBuyOnce }) {
+  const isPlan = item.deliveryType === "ritual";
   const img = PRODUCT_IMGS[imgKey(item.productId)];
   const lineTotal = item.price * item.quantity;
   return (
@@ -43,7 +47,7 @@ function CartProductCard({ item, onQtyChange, onRemove, deliveryType, onTypeChan
           <button
             type="button"
             className="ct-delete-btn"
-            onClick={() => onRemove(item.productId)}
+            onClick={() => onRemove(item.key)}
             aria-label="Remove item"
           >
             <span className="material-symbols-outlined">delete</span>
@@ -54,27 +58,33 @@ function CartProductCard({ item, onQtyChange, onRemove, deliveryType, onTypeChan
         <div className="ct-delivery-seg" role="group" aria-label="Delivery type">
           <button
             type="button"
-            className={`ct-delivery-opt${deliveryType === "ritual" ? " ct-delivery-opt-active" : ""}`}
-            onClick={() => onTypeChange(item.productId, "ritual")}
+            className={`ct-delivery-opt${isPlan ? " ct-delivery-opt-active" : ""}`}
+            aria-pressed={isPlan}
+            onClick={() => onChoosePlan(item)}
           >
             <span className="material-symbols-outlined" style={{ fontSize: 16 }}>autorenew</span>
-            Daily Ritual
+            Subscription
           </button>
           <button
             type="button"
-            className={`ct-delivery-opt${deliveryType === "today" ? " ct-delivery-opt-active" : ""}`}
-            onClick={() => onTypeChange(item.productId, "today")}
+            className={`ct-delivery-opt${isPlan ? "" : " ct-delivery-opt-active"}`}
+            aria-pressed={!isPlan}
+            onClick={() => { if (isPlan) onBuyOnce(item.key); }}
           >
             <span className="material-symbols-outlined" style={{ fontSize: 16 }}>today</span>
             Just for Today
           </button>
         </div>
 
-        {deliveryType === "ritual" && (
-          <p className="ct-delivery-hint">
-            <span className="material-symbols-outlined" style={{ fontSize: 14 }}>info</span>
-            Delivered every day — pause or cancel anytime from your schedule.
-          </p>
+        {isPlan && (
+          <div className="ct-plan">
+            <div>
+              <p><strong>{planOf(item.frequency).name}</strong> · {planOf(item.frequency).desc}</p>
+              <p>First delivery: {formatDate(nextDelivery(item.frequency, item.startDate), { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</p>
+              <p>Time: {timeOf(item.deliveryTime).label}</p>
+            </div>
+            <button type="button" className="ct-plan-change" onClick={() => onChoosePlan(item)}>Change plan</button>
+          </div>
         )}
 
         <div className="ct-product-footer">
@@ -82,16 +92,16 @@ function CartProductCard({ item, onQtyChange, onRemove, deliveryType, onTypeChan
             <button
               type="button"
               className="ct-qty-btn"
-              onClick={() => onQtyChange(item.productId, item.quantity - 1)}
+              onClick={() => onQtyChange(item.key, item.quantity - 1)}
             >−</button>
             <span className="ct-qty-val">{String(item.quantity).padStart(2, "0")}</span>
             <button
               type="button"
               className="ct-qty-btn"
-              onClick={() => onQtyChange(item.productId, item.quantity + 1)}
+              onClick={() => onQtyChange(item.key, item.quantity + 1)}
             >+</button>
           </div>
-          <span className="ct-product-price">₹{lineTotal.toLocaleString("en-IN")}</span>
+          <span className="ct-product-price">{rupees(lineTotal)}{isPlan && <small> per delivery</small>}</span>
         </div>
       </div>
     </div>
@@ -100,14 +110,17 @@ function CartProductCard({ item, onQtyChange, onRemove, deliveryType, onTypeChan
 
 /* ── Main Cart Component ─────────────────────────────────────── */
 function Cart() {
-  const { cart, updateCartQty, setCartDeliveryType, removeFromCart, products } = useApp();
+  const { cart, updateCartQty, buyOnce, removeFromCart, products } = useApp();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
   const { items, subtotal, gst, total, hasRitual } = cartTotals(cart, products);
 
-  const handleRemove = (productId) => {
-    removeFromCart(productId);
+  const [choosing, setChoosing] = useState(null); // the cart line whose plan is being chosen
+  const closePlans = useCallback(() => setChoosing(null), []);
+
+  const handleRemove = (key) => {
+    removeFromCart(key);
     showToast("Item removed from cart.", "info");
   };
 
@@ -139,12 +152,12 @@ function Cart() {
           <div className="ct-products-list">
             {items.map(item => (
               <CartProductCard
-                key={item.productId}
+                key={item.key}
                 item={{ ...item, subtitle: item.unit }}
                 onQtyChange={updateCartQty}
                 onRemove={handleRemove}
-                deliveryType={item.deliveryType}
-                onTypeChange={setCartDeliveryType}
+                onChoosePlan={setChoosing}
+                onBuyOnce={buyOnce}
               />
             ))}
           </div>
@@ -157,10 +170,10 @@ function Cart() {
 
             <div className="ct-summary-rows">
               {items.map(item => (
-                <div key={item.productId} className="ct-summary-row">
+                <div key={item.key} className="ct-summary-row">
                   <span className="ct-summary-item-name">{item.name}</span>
                   <span className={`ct-summary-type-chip ${item.deliveryType === "ritual" ? "ct-type-ritual" : "ct-type-today"}`}>
-                    {item.deliveryType === "ritual" ? "Daily" : "1×"}
+                    {item.deliveryType === "ritual" ? planOf(item.frequency).name : "One time"}
                   </span>
                 </div>
               ))}
@@ -185,7 +198,7 @@ function Cart() {
               <span>{rupees(total)}</span>
             </div>
 
-            {hasRitual && <p className="ct-delivery-hint">Daily items are added to your monthly bill.</p>}
+            {hasRitual && <p className="ct-delivery-hint">Subscriptions are added to your monthly bill, not charged now. They start once you check out.</p>}
 
             <button type="button" className="ct-proceed-btn" onClick={() => navigate("/checkout")}>
               Proceed to Checkout
@@ -205,6 +218,10 @@ function Cart() {
           </div>
         </aside>
       </div>
+
+      {choosing && (
+        <SubscribePlans product={{ ...choosing, id: choosing.productId }} line={choosing} onClose={closePlans} />
+      )}
     </div>
   );
 }

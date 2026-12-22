@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api, setToken, clearToken, refreshSession } from "../lib/api";
+import { cartKey } from "../lib/cartTotals";
 
 const EMPTY_USER = {
   clientId: '', firstName: '', lastName: '', email: '', phone: '',
@@ -145,39 +146,55 @@ function AppProvider({ children }) {
     });
   }, []);
 
-  const persistCart = useCallback((next) => saveList('cart', next), [saveList]);
-
-  const addToCart = useCallback((productId, qty = 1) => {
+  const changeCart = useCallback((change) => {
     setCart(prev => {
-      const existing = prev.find(c => c.productId === productId);
-      const next = existing
-        ? prev.map(c => c.productId === productId ? { ...c, quantity: c.quantity + qty } : c)
-        : [...prev, { productId, quantity: qty }];
-      persistCart(next);
+      const next = change(prev);
+      saveList('cart', next);
       return next;
     });
-  }, [persistCart]);
+  }, [saveList]);
 
-  const updateCartQty = useCallback((productId, qty) => {
-    if (qty <= 0) {
-      setCart(prev => { const next = prev.filter(c => c.productId !== productId); persistCart(next); return next; });
-      return;
-    }
-    setCart(prev => { const next = prev.map(c => c.productId === productId ? { ...c, quantity: qty } : c); persistCart(next); return next; });
-  }, [persistCart]);
+  const addToCart = useCallback((productId, qty = 1) => {
+    changeCart(prev => {
+      const key = cartKey({ productId });
+      return prev.some(c => cartKey(c) === key)
+        ? prev.map(c => cartKey(c) === key ? { ...c, quantity: c.quantity + qty } : c)
+        : [...prev, { productId, quantity: qty }];
+    });
+  }, [changeCart]);
 
-  const setCartDeliveryType = useCallback((productId, deliveryType) => {
-    setCart(prev => { const next = prev.map(c => c.productId === productId ? { ...c, deliveryType } : c); persistCart(next); return next; });
-  }, [persistCart]);
+  /** Put a subscription in the cart, in place of an earlier plan for the product and of replaceKey. */
+  const addPlanToCart = useCallback((productId, { quantity, frequency, startDate, deliveryTime }, replaceKey) => {
+    const line = { productId, quantity, deliveryType: "ritual", frequency, startDate, deliveryTime };
+    changeCart(prev => {
+      const at   = prev.findIndex(c => cartKey(c) === (replaceKey ?? cartKey(line)));
+      const rest = prev.filter(c => cartKey(c) !== cartKey(line) && cartKey(c) !== replaceKey);
+      return at < 0 ? [...rest, line] : [...rest.slice(0, at), line, ...rest.slice(at)];
+    });
+  }, [changeCart]);
 
-  const removeFromCart = useCallback((productId) => {
-    setCart(prev => { const next = prev.filter(c => c.productId !== productId); persistCart(next); return next; });
-  }, [persistCart]);
+  const updateCartQty = useCallback((key, qty) => {
+    changeCart(prev => qty <= 0
+      ? prev.filter(c => cartKey(c) !== key)
+      : prev.map(c => cartKey(c) === key ? { ...c, quantity: qty } : c));
+  }, [changeCart]);
+
+  const removeFromCart = useCallback((key) => updateCartQty(key, 0), [updateCartQty]);
+
+  /** Turn a subscription in the cart into a one-time item. */
+  const buyOnce = useCallback((key) => {
+    changeCart(prev => {
+      const line = prev.find(c => cartKey(c) === key);
+      const once = { productId: line.productId, quantity: line.quantity };
+      const same = prev.find(c => cartKey(c) === cartKey(once));
+      if (!same) return prev.map(c => c === line ? once : c);
+      return prev.filter(c => c !== line).map(c => c === same ? { ...c, quantity: c.quantity + line.quantity } : c);
+    });
+  }, [changeCart]);
 
   const clearCart = useCallback(() => {
-    setCart([]);
-    persistCart([]);
-  }, [persistCart]);
+    changeCart(() => []);
+  }, [changeCart]);
 
   const toggleFavourite = useCallback((productId) => {
     setFavourites(prev => {
@@ -186,12 +203,6 @@ function AppProvider({ children }) {
       return next;
     });
   }, [saveList]);
-
-  const createRitual = useCallback(async (productId, quantity = 1, startDate, frequency) => {
-    const sub = await api.createRitual({ productId, quantity, startDate, frequency });
-    setRituals(prev => [...prev, sub]);
-    return sub;
-  }, []);
 
   const markAllNotificationsRead = useCallback(() => {
     api.markAllNotificationsRead().catch(() => {});
@@ -283,8 +294,9 @@ function AppProvider({ children }) {
     register,
     togglePause,
     addToCart,
+    addPlanToCart,
     updateCartQty,
-    setCartDeliveryType,
+    buyOnce,
     removeFromCart,
     toggleFavourite,
     markAllNotificationsRead,
@@ -293,7 +305,6 @@ function AppProvider({ children }) {
     addPaymentMethod,
     removePaymentMethod,
     setDefaultPaymentMethod,
-    createRitual,
     updateProfile,
     refreshProfile,
     clearCart,
@@ -303,10 +314,10 @@ function AppProvider({ children }) {
   }), [
     authReady, session, user, products, offers, banners, orders, rituals, cart, favourites, bills,
     notifications, pausedToday, statementEntries, paymentMethods,
-    login, logout, register, togglePause, addToCart, updateCartQty, setCartDeliveryType,
+    login, logout, register, togglePause, addToCart, addPlanToCart, updateCartQty, buyOnce,
     removeFromCart, toggleFavourite, markAllNotificationsRead, markNotificationRead,
     cancelOrder, addPaymentMethod, removePaymentMethod,
-    setDefaultPaymentMethod, createRitual, updateProfile, refreshProfile, clearCart, cartCount, cartTotal, loadUserData,
+    setDefaultPaymentMethod, updateProfile, refreshProfile, clearCart, cartCount, cartTotal, loadUserData,
   ]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

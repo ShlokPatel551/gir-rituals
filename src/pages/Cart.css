@@ -962,3 +962,9 @@
 }
 
 .ct-continue-link:hover { color: #7B5233; }
+
+/* Chosen subscription plan */
+.ct-plan { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 0.85rem; border-radius: 0.75rem; background: rgba(123, 82, 51, 0.06); color: #5c4434; font-size: 0.85rem; line-height: 1.55; }
+.ct-plan p { margin: 0; }
+.ct-plan-change { flex: none; min-height: 40px; background: none; border: 0; cursor: pointer; font: inherit; font-weight: 700; color: #7b5233; text-decoration: underline; }
+.ct-product-price small { font-size: 0.75rem; font-weight: 500; }

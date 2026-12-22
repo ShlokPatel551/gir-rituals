@@ -122,7 +122,6 @@ export const api = {
 
   // Rituals / subscriptions
   getRituals:    ()     => request('/rituals'),
-  createRitual:  (data) => request('/rituals',             { method: 'POST', body: data }),
   pauseRitual:   (id)   => request(`/rituals/${id}/pause`,  { method: 'POST' }),
   resumeRitual:  (id)   => request(`/rituals/${id}/resume`, { method: 'POST' }),
 

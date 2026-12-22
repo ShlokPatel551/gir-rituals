@@ -2,17 +2,21 @@ import { useEffect, useState } from "react";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { formatDate, indiaDate, rupees } from "../lib/format";
-import { MAX_DAYS_AHEAD, PLANS, nextDelivery, planOf } from "../lib/plans";
+import { DELIVERY_TIMES, MAX_DAYS_AHEAD, PLANS, nextDelivery, planOf, startFrom, timeOf } from "../lib/plans";
 import { DeliveryAddress, useDeliveryAddress } from "./DeliveryAddress";
 import "./SubscribePlans.css";
 
-/** Popup to choose a subscription plan for one product. */
-function SubscribePlans({ product, initialQty = 1, onClose, onDone }) {
-  const { createRitual } = useApp();
+/**
+ * Popup to choose a subscription plan for one product and put it in the cart.
+ * line is the cart line being changed, if any.
+ */
+function SubscribePlans({ product, initialQty = 1, line, onClose }) {
+  const { addPlanToCart, rituals } = useApp();
   const { showToast } = useToast();
-  const [plan,  setPlan]  = useState("daily");
-  const [qty,   setQty]   = useState(initialQty);
-  const [start, setStart] = useState(() => indiaDate(1));
+  const [plan,  setPlan]  = useState(line?.frequency ?? "daily");
+  const [qty,   setQty]   = useState(line?.quantity ?? initialQty);
+  const [start, setStart] = useState(() => startFrom(line?.startDate));
+  const [time,  setTime]  = useState(line?.deliveryTime ?? DELIVERY_TIMES[0].key);
   const [busy,  setBusy]  = useState(false);
   const [error, setError] = useState("");
   const address = useDeliveryAddress();
@@ -25,13 +29,16 @@ function SubscribePlans({ product, initialQty = 1, onClose, onDone }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (rituals.some(r => r.productId === product.id)) {
+      setError(`You already have a subscription for ${product.name}. You can pause it in My Schedule.`);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
       await address.save();
-      await createRitual(product.id, qty, start, plan);
-      showToast(`${product.name}: ${planOf(plan).name} starts ${formatDate(nextDelivery(plan, start))}.`);
-      onDone?.();
+      addPlanToCart(product.id, { quantity: qty, frequency: plan, startDate: start, deliveryTime: time }, line?.key);
+      showToast(`${product.name} (${planOf(plan).name}) added to your cart. Check out to confirm it.`);
       onClose();
     } catch (err) {
       setError(err.message);
@@ -81,9 +88,16 @@ function SubscribePlans({ product, initialQty = 1, onClose, onDone }) {
           </label>
         </div>
 
+        <label className="sp-field">
+          Delivery time
+          <select value={time} onChange={e => setTime(e.target.value)}>
+            {DELIVERY_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+          </select>
+        </label>
+
         <p className="sp-note">
-          {start && <>First delivery: <strong>{formatDate(nextDelivery(plan, start), { weekday: "short", day: "numeric", month: "short" })}</strong>. </>}
-          {rupees(perDelivery)} per delivery before GST, added to your monthly bill. Nothing to pay now, and you can pause anytime.
+          {start && <>First delivery: <strong>{formatDate(nextDelivery(plan, start), { weekday: "short", day: "numeric", month: "short" })}, {timeOf(time).label}</strong>. </>}
+          {rupees(perDelivery)} per delivery before GST, added to your monthly bill. You can pause anytime.
         </p>
         <DeliveryAddress address={address} />
         {error && <p className="sp-error" role="alert">{error}</p>}
@@ -91,7 +105,7 @@ function SubscribePlans({ product, initialQty = 1, onClose, onDone }) {
         <div className="sp-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={busy || !address.saved}>
-            {busy ? "Subscribing…" : "Subscribe"}
+            {busy ? "Adding…" : line?.deliveryType === "ritual" ? "Update plan" : "Subscribe"}
           </button>
         </div>
       </form>

@@ -14,7 +14,8 @@
 .sp-plan-price { font-size: 0.8rem; font-weight: 700; color: #7b5233; text-align: right; }
 .sp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; align-items: end; }
 .sp-field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; font-size: 0.8rem; font-weight: 600; color: #5c4434; }
-.sp-field input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0.5rem 0.65rem; border: 1px solid #d9c6b2; border-radius: 10px; background: #fff; color: #2c1a0e; font: inherit; font-weight: 500; }
+.sp-field input,
+.sp-field select { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0.5rem 0.65rem; border: 1px solid #d9c6b2; border-radius: 10px; background: #fff; color: #2c1a0e; font: inherit; font-weight: 500; }
 .sp-error { margin: 0; font-size: 0.85rem; font-weight: 600; color: #b91c1c; }
 .sp-actions { display: flex; gap: 0.75rem; }
 .sp-actions .btn { flex: 1; }

@@ -33,6 +33,37 @@ export const PLANS = {
   weekend:   'weekend',
 };
 
+// Delivery windows a customer can choose. Keep in sync with src/lib/plans.js
+export const DELIVERY_TIMES = {
+  '6-7': '6:00 – 7:00 AM',
+  '7-8': '7:00 – 8:00 AM',
+  '8-9': '8:00 – 9:00 AM',
+};
+
+const MAX_DAYS_AHEAD = 60; // keep in sync with src/lib/plans.js
+
+/** Check the plan a customer chose and fill in the defaults. Throws a 400 error if it is not valid. */
+export function readPlan({ frequency = 'daily', startDate = indiaDate(1), deliveryTime = '6-7' }) {
+  const bad = (message) => Object.assign(new Error(message), { status: 400 });
+  if (typeof frequency !== 'string' || !Object.hasOwn(PLANS, frequency))
+    throw bad('Choose a daily, alternate-day or weekend plan');
+  if (typeof deliveryTime !== 'string' || !Object.hasOwn(DELIVERY_TIMES, deliveryTime))
+    throw bad('Choose a delivery time');
+  if (typeof startDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || isNaN(new Date(startDate))
+      || startDate < indiaDate(1) || startDate > indiaDate(MAX_DAYS_AHEAD))
+    throw bad(`Choose a start day from tomorrow up to ${MAX_DAYS_AHEAD} days ahead`);
+  return { frequency, startDate, deliveryTime };
+}
+
+/** The confirmation a customer gets, with the date and time of the first delivery. */
+export function startMessage(productName, { frequency, startDate, deliveryTime }) {
+  let first = startDate;
+  while (!isDue({ frequency, start_date: startDate }, first))
+    first = new Date(utc(first) + 86400000).toISOString().slice(0, 10);
+  const day = first === indiaDate(1) ? 'tomorrow' : `on ${first.split('-').reverse().join('/')}`;
+  return `Your ${PLANS[frequency]} ${productName} delivery starts ${day}, ${DELIVERY_TIMES[deliveryTime]}.`;
+}
+
 const utc = (date) => Date.parse(`${date}T00:00:00Z`);
 
 // Whether the plan has a delivery on this day. Alternate days are counted from the start day.
