@@ -1,0 +1,11 @@
+.da-saved { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.75rem; border-radius: 10px; background: #fbf1e6; font-size: 0.85rem; color: #5c4434; }
+.da-saved .material-symbols-outlined { font-size: 20px; color: #7b5233; }
+.da-saved p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.da-link { min-height: 36px; padding: 0 0.4rem; background: none; border: 0; cursor: pointer; font: inherit; font-size: 0.85rem; font-weight: 700; color: #7b5233; text-decoration: underline; }
+.da-form { min-width: 0; margin: 0; padding: 0; border: 0; }
+.da-form legend { padding: 0; margin-bottom: 0.4rem; font-size: 0.9rem; font-weight: 700; color: #7b5233; }
+.da-note { margin: 0 0 0.5rem; font-size: 0.8rem; line-height: 1.5; color: #6b5444; }
+.da-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 0.75rem; }
+.da-street { grid-column: 1 / -1; }
+.da-field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; font-size: 0.8rem; font-weight: 600; color: #5c4434; }
+.da-field input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0.5rem 0.65rem; border: 1px solid #d9c6b2; border-radius: 10px; background: #fff; color: #2c1a0e; font: inherit; font-weight: 500; }

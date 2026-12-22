@@ -243,6 +243,13 @@ function AppProvider({ children }) {
     }
   }, []);
 
+  const refreshProfile = useCallback(async () => {
+    try {
+      const profile = await api.getProfile();
+      setUser(prev => ({ ...(prev ?? {}), ...profile }));
+    } catch { /* keep what we have */ }
+  }, []);
+
   const updateProfile = useCallback(async (changes) => {
     await api.updateProfile(changes);
     setUser(prev => ({ ...prev, ...changes }));
@@ -288,6 +295,7 @@ function AppProvider({ children }) {
     setDefaultPaymentMethod,
     createRitual,
     updateProfile,
+    refreshProfile,
     clearCart,
     cartCount,
     cartTotal,
@@ -298,7 +306,7 @@ function AppProvider({ children }) {
     login, logout, register, togglePause, addToCart, updateCartQty, setCartDeliveryType,
     removeFromCart, toggleFavourite, markAllNotificationsRead, markNotificationRead,
     cancelOrder, addPaymentMethod, removePaymentMethod,
-    setDefaultPaymentMethod, createRitual, updateProfile, clearCart, cartCount, cartTotal, loadUserData,
+    setDefaultPaymentMethod, createRitual, updateProfile, refreshProfile, clearCart, cartCount, cartTotal, loadUserData,
   ]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
