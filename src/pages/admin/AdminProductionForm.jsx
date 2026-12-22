@@ -226,7 +226,7 @@ function AdminProductionForm() {
 
             <div className="pf-field">
               <label className="pf-label">Opening stock</label>
-              <input
+              <input aria-label="Opening stock"
                 type="text"
                 className="pf-input pf-input-gray"
                 value={`${product.openingQty} ${product.unitShort}`}
@@ -240,7 +240,7 @@ function AdminProductionForm() {
                 Fresh produced today <span className="pf-req">*</span>
               </label>
               <div className="pf-suffix-wrap">
-                <input
+                <input aria-label="Fresh produced today"
                   type="number"
                   className="pf-input pf-input-has-suffix"
                   min="0"
@@ -253,7 +253,7 @@ function AdminProductionForm() {
 
             <div className="pf-field">
               <label className="pf-label">Total available</label>
-              <input
+              <input aria-label="Total available"
                 type="text"
                 className="pf-input pf-input-green"
                 value={`${totalAvail} ${product.unitShort}`}
@@ -267,7 +267,7 @@ function AdminProductionForm() {
                 Qty sold today <span className="pf-req">*</span>
               </label>
               <div className="pf-suffix-wrap">
-                <input
+                <input aria-label="Qty sold today"
                   type="number"
                   className="pf-input pf-input-has-suffix"
                   min="0"
@@ -284,7 +284,7 @@ function AdminProductionForm() {
               </label>
               <div className="pf-prefix-wrap">
                 <span className="pf-prefix-sym">₹</span>
-                <input
+                <input aria-label="Price per"
                   type="number"
                   className="pf-input pf-input-prefixed"
                   min="0"
@@ -296,7 +296,7 @@ function AdminProductionForm() {
 
             <div className="pf-field">
               <label className="pf-label">Income today</label>
-              <input
+              <input aria-label="Income today"
                 type="text"
                 className="pf-input pf-input-green pf-input-income"
                 value={fmt(income)}
@@ -307,7 +307,7 @@ function AdminProductionForm() {
 
             <div className="pf-field">
               <label className="pf-label">Leftover qty</label>
-              <input
+              <input aria-label="Leftover qty"
                 type="text"
                 className="pf-input pf-input-red"
                 value={`${leftover} ${product.unitShort}`}
@@ -318,7 +318,7 @@ function AdminProductionForm() {
 
             <div className="pf-field">
               <label className="pf-label">Expiry date</label>
-              <input
+              <input aria-label="Expiry date"
                 type="text"
                 className="pf-input pf-input-gray"
                 value={product.expiryLabel}
@@ -352,7 +352,7 @@ function AdminProductionForm() {
                 What was done with leftover stock? <span className="pf-req">*</span>
               </label>
               <div className="pf-select-wrap">
-                <select
+                <select aria-label="What was done with leftover stock?"
                   className="pf-select"
                   value={action}
                   onChange={e => setAction(e.target.value)}
@@ -384,7 +384,7 @@ function AdminProductionForm() {
               <label className="pf-label">
                 Notes <span className="pf-label-opt">(optional)</span>
               </label>
-              <textarea
+              <textarea aria-label="Notes"
                 className="pf-textarea"
                 rows={3}
                 value={notes}

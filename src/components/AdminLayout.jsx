@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { getAdminSession, getAdminRole, logoutAdmin } from "../lib/adminAuth";
-import { ADMIN_NOTIFS } from "../data/adminNotifications";
+import { adminAlerts } from "../lib/adminTools";
+import { api } from "../lib/api";
 import "./AdminLayout.css";
 
 const ROLE_LABEL = { owner: "Owner", manager: "Manager", accountant: "Accountant" };
@@ -43,7 +44,6 @@ const SAMPLE_PAGES = [
   "/admin/notifications", "/admin/refunds",
 ];
 function sampleNotice(pathname) {
-  if (pathname === "/admin") return "Some figures and alerts on this dashboard are examples, not your real data.";
   if (SAMPLE_PAGES.some(p => pathname === p || pathname.startsWith(`${p}/`)))
     return "This screen shows example data. It is not connected yet, so nothing you do here is saved.";
   return null;
@@ -114,14 +114,21 @@ function AdminLayout() {
   const currentBase  = "/" + location.pathname.split("/").slice(1, 3).join("/");
   const routeAllowed = allowedPaths.some(p => p === "/admin" ? location.pathname === "/admin" : location.pathname.startsWith(p));
 
-  const [readIds, setReadIds] = useState(
-    () => new Set(ADMIN_NOTIFS.filter(n => n.read).map(n => n.id))
-  );
-  const notifs = ADMIN_NOTIFS.map(n => ({ ...n, read: readIds.has(n.id) }));
+  const [readIds, setReadIds] = useState(() => new Set());
+  const [stats, setStats]     = useState(null);
+  useEffect(() => {
+    let current = true;
+    api.adminDashboard().then(s => { if (current) setStats(s); }).catch(() => {});
+    return () => { current = false; };
+  }, [location.pathname]);
+  // Read again as soon as the number changes
+  const notifs = adminAlerts(stats, adminRole)
+    .map(a => ({ ...a, id: `${a.id}-${a.count}` }))
+    .map(a => ({ ...a, read: readIds.has(a.id) }));
   const unread = notifs.filter(n => !n.read).length;
 
   function markAllRead() {
-    setReadIds(new Set(ADMIN_NOTIFS.map(n => n.id)));
+    setReadIds(new Set(notifs.map(n => n.id)));
   }
   function handleNotifClick(link, id) {
     setReadIds(prev => new Set([...prev, id]));
@@ -212,7 +219,7 @@ function AdminLayout() {
           <h2 className="admin-console-title">Admin Console</h2>
 
           {/* Search — collapses to icon on mobile */}
-          <div
+          {allowedPaths.includes("/admin/customers") && <div
             className={`admin-search-wrap${searchExpanded ? " admin-search-expanded" : ""}`}
             ref={searchRef}
           >
@@ -220,22 +227,29 @@ function AdminLayout() {
             <input
               type="text"
               className="admin-search-input"
-              placeholder="Search data, orders, customers..."
+              placeholder="Search customers, then press Enter"
+              aria-label="Search customers"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               onFocus={() => setSearchExpanded(true)}
+              onKeyDown={e => {
+                if (e.key !== "Enter" || !searchQuery.trim()) return;
+                navigate(`/admin/customers?search=${encodeURIComponent(searchQuery.trim())}`);
+                setSearchQuery("");
+                setSearchExpanded(false);
+              }}
             />
-          </div>
+          </div>}
 
           {/* Search icon button — mobile only, expands search */}
-          <button
+          {allowedPaths.includes("/admin/customers") && <button
             type="button"
             className="admin-icon-btn admin-search-icon-btn"
             onClick={() => setSearchExpanded(s => !s)}
             aria-label="Search"
           >
             <span className="material-symbols-outlined">search</span>
-          </button>
+          </button>}
         </div>
 
         <div className="admin-topbar-actions">
@@ -263,35 +277,26 @@ function AdminLayout() {
                   )}
                 </div>
                 <div className="admin-notif-list">
+                  {notifs.length === 0 && <p className="admin-notif-item-desc" style={{ padding: "1.25rem", textAlign: "center" }}>Nothing needs your attention.</p>}
                   {notifs.map(n => (
                     <button
                       key={n.id}
                       type="button"
                       className={`admin-notif-item ${!n.read ? "admin-notif-item-unread" : ""}`}
-                      onClick={() => handleNotifClick(n.link, n.id)}
+                      onClick={() => handleNotifClick(n.path, n.id)}
                     >
-                      <div className="admin-notif-icon-wrap" style={{ background: n.bg }}>
-                        <span className="material-symbols-outlined" style={{ fontSize: 18, color: n.color }}>
+                      <div className="admin-notif-icon-wrap" style={{ background: n.tone === "red" ? "#ffdad6" : "#fef3c7" }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: 18, color: n.tone === "red" ? "#ba1a1a" : "#92400e" }}>
                           {n.icon}
                         </span>
                       </div>
                       <div className="admin-notif-content">
                         <p className="admin-notif-item-title">{n.title}</p>
-                        <p className="admin-notif-item-desc">{n.desc}</p>
-                        <span className="admin-notif-item-time">{n.time}</span>
+                        <p className="admin-notif-item-desc">{n.text}</p>
                       </div>
                       {!n.read && <span className="admin-notif-unread-dot" />}
                     </button>
                   ))}
-                </div>
-                <div className="admin-notif-footer">
-                  <button
-                    type="button"
-                    className="admin-notif-view-all"
-                    onClick={() => { setNotifOpen(false); navigate("/admin/notifications"); }}
-                  >
-                    View all activity →
-                  </button>
                 </div>
               </div>
             )}

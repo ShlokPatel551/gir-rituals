@@ -3,73 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import "./AdminCampaigns.css";
 
-const SEED_BANNERS = [
-  {
-    id: "s1",
-    category: "Monsoon Special", categoryIcon: "water_drop",
-    headline: "Pure A2 Milk\nFarm Fresh Daily",
-    tagline: "Delivered to your door every morning",
-    ctaLabel: "Order now", ctaColor: "#2d5a27",
-    bgGradient: "linear-gradient(135deg, #1b4332 0%, #2d6a4f 100%)", emoji: "🥛",
-    status: "active", title: "Monsoon Fresh Milk Campaign",
-    dateRange: "15 Jun — 30 Jun 2026",
-    impressions: 1240, taps: 87, ctr: 7.0,
-  },
-  {
-    id: "s2",
-    category: "Pure & Natural", categoryIcon: "auto_awesome",
-    headline: "A2 Cow Ghee\nHand Churned",
-    tagline: "No preservatives. No chemicals. Only purity.",
-    ctaLabel: "Shop ghee", ctaColor: "#cc8400",
-    bgGradient: "linear-gradient(135deg, #7a532a 0%, #a07040 100%)", emoji: "🧈",
-    status: "active", title: "Premium Ghee Awareness Banner",
-    dateRange: "10 Jun — 25 Jun 2026",
-    impressions: 980, taps: 64, ctr: 6.5,
-  },
-  {
-    id: "s3",
-    category: "Fresh Daily", categoryIcon: "ac_unit",
-    headline: "Soft Fresh Paneer\nMade with A2 Milk",
-    tagline: "Order before 8 AM for same-day delivery",
-    ctaLabel: "Order paneer", ctaColor: "#4a89c3",
-    bgGradient: "linear-gradient(135deg, #4a89c3 0%, #2d6ea6 100%)", emoji: "🧀",
-    status: "upcoming", title: "Fresh Paneer Campaign — July",
-    dateRange: "Starts 1 Jul 2026",
-    countdown: "Goes live in 21 days", daysUntil: 21, readyForReview: false,
-  },
-  {
-    id: "s4",
-    category: "Festival Special", categoryIcon: "celebration",
-    headline: "Navratri Offer\n15% Off All Products",
-    tagline: "Pure dairy for your celebrations",
-    ctaLabel: "Shop now", ctaColor: "#a53b49",
-    bgGradient: "linear-gradient(135deg, #a53b49 0%, #7b2035 100%)", emoji: "🪔",
-    status: "upcoming", title: "Navratri Festival Banner",
-    dateRange: "2 Oct — 11 Oct 2026",
-    countdown: "Goes live in 4 months", daysUntil: 120, readyForReview: false,
-  },
-  {
-    id: "s5",
-    category: "Festival", categoryIcon: "palette",
-    headline: "Holi Special\n₹55/L Milk",
-    tagline: "3-day Holi offer — ended",
-    bgGradient: "linear-gradient(135deg, #a09c99 0%, #888480 100%)", emoji: "🎨",
-    status: "expired", title: "Holi Special Banner",
-    dateRange: "13 Mar — 15 Mar 2026 • Ended",
-    impressions: 2100, taps: 210, ctr: 10.0,
-  },
-  {
-    id: "s6",
-    category: "New Year", categoryIcon: "celebration",
-    headline: "New Year Ghee\n₹500 Only",
-    tagline: "Ended — Jan 2026",
-    bgGradient: "linear-gradient(135deg, #a09c99 0%, #888480 100%)", emoji: "🎉",
-    status: "expired", title: "New Year Ghee Banner",
-    dateRange: "1 Jan — 7 Jan 2026 • Ended",
-    impressions: 1850, taps: 162, ctr: 8.8,
-  },
-];
-
 const TABS = [
   { key: "all",      label: "All" },
   { key: "active",   label: "Active" },
@@ -171,17 +104,19 @@ function getKpis(tab, counts, banners, setTab) {
 
 function AdminCampaigns() {
   const navigate = useNavigate();
-  const [banners, setBanners] = useState(SEED_BANNERS);
+  const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error,   setError]   = useState(null);
   const [tab, setTab] = useState("all");
 
   const loadBanners = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
       const data = await api.adminBanners();
-      setBanners(data.length > 0 ? data.map(normalizeBanner) : SEED_BANNERS);
+      setBanners(data.map(normalizeBanner));
     } catch {
-      // keep seed data on failure
+      setError("Could not load banners. Please refresh the page.");
     } finally {
       setLoading(false);
     }
@@ -192,10 +127,6 @@ function AdminCampaigns() {
   const handleStop = async (banner) => {
     if (!window.confirm(`Stop "${banner.title}"? It will no longer show to customers.`)) return;
     try {
-      if (String(banner.id).startsWith("s")) {
-        setBanners(prev => prev.map(b => b.id === banner.id ? { ...b, status: "expired" } : b));
-        return;
-      }
       await api.adminUpdateBanner(banner.id, { status: "expired" });
       setBanners(prev => prev.map(b => b.id === banner.id ? { ...b, status: "expired" } : b));
     } catch (e) { alert(e.message || "Failed to stop banner."); }
@@ -204,10 +135,6 @@ function AdminCampaigns() {
   const handleDelete = async (banner) => {
     if (!window.confirm(`Delete "${banner.title}"? This cannot be undone.`)) return;
     try {
-      if (String(banner.id).startsWith("s")) {
-        setBanners(prev => prev.filter(b => b.id !== banner.id));
-        return;
-      }
       await api.adminDeleteBanner(banner.id);
       setBanners(prev => prev.filter(b => b.id !== banner.id));
     } catch (e) { alert(e.message || "Failed to delete banner."); }
@@ -305,6 +232,11 @@ function AdminCampaigns() {
           <span className="material-symbols-outlined bc-spin">refresh</span>
           Loading banners…
         </div>
+      ) : error ? (
+        <div className="bc-empty">
+          <p role="alert">{error}</p>
+          <button type="button" className="bc-create-btn" onClick={loadBanners}>Retry</button>
+        </div>
       ) : (
         <div className="bc-cards-grid">
           {visible.map(banner => (
@@ -319,7 +251,7 @@ function AdminCampaigns() {
           ))}
           {visible.length === 0 && (
             <div className="bc-empty">
-              <span className="material-symbols-outlined" style={{ fontSize: 40, color: "#9ca3af" }}>photo_library</span>
+              <span className="material-symbols-outlined" style={{ fontSize: 40, color: "#6b7280" }}>photo_library</span>
               <p>No {tab === "all" ? "" : tab} banners yet.</p>
               <button type="button" className="bc-create-btn" onClick={() => navigate("/admin/campaigns/create")}>
                 Create first banner

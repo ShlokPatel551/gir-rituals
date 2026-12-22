@@ -4,7 +4,7 @@
 
 /* Banner */
 .dashboard-banner {
-  background: linear-gradient(135deg, #012d1d 0%, #1b4332 60%, #2d6a4f 100%);
+  background: linear-gradient(135deg, #4A2E1A 0%, #6B4527 60%, #7B5233 100%);
   border-radius: 20px;
   padding: 1.75rem 1.5rem;
   display: flex;
@@ -419,3 +419,6 @@
 .dash-notif-view-all:hover {
   background: var(--surface-container, #f0f2f1);
 }
+
+/* Long names wrap instead of pushing the page wider than the phone */
+.dashboard-grid > *, .dashboard-left, .dashboard-left > * { min-width: 0; }

@@ -135,14 +135,14 @@
   color: var(--admin-on-primary-container);
 }
 
-.admin-back-link {
+.admin-sidebar-bottom .admin-back-link {
   font-size: 12px;
-  color: rgba(245, 223, 200, 0.6);
+  color: #F5DFC8;
   text-decoration: none;
   transition: color 0.15s;
 }
 
-.admin-back-link:hover {
+.admin-sidebar-bottom .admin-back-link:hover {
   color: var(--admin-primary-fixed);
 }
 
@@ -908,3 +908,14 @@
   .admin-topbar-avatar { width: 34px; height: 34px; font-size: 12px; }
   .admin-content-inner { padding: 12px; }
 }
+
+/* ── Customer cell in tables ── */
+.adm-customer-cell { display: flex; align-items: center; gap: 0.625rem; }
+.adm-avatar {
+  width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--admin-primary-container); color: var(--admin-primary);
+  font-size: 0.6875rem; font-weight: 700;
+}
+.adm-customer-name { margin: 0; font-weight: 600; white-space: nowrap; }
+.adm-cell-muted { margin: 0; color: var(--admin-on-surface-variant); }

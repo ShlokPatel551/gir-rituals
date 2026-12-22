@@ -136,14 +136,14 @@ function AdminStockLedger() {
         <h2 className="sl-title">Stock history ledger</h2>
         <div className="sl-date-range">
           <span className="material-symbols-outlined sl-date-icon">calendar_today</span>
-          <input
+          <input aria-label="From date"
             type="date"
             className="sl-date-input"
             value={dateFrom}
             onChange={e => setDateFrom(e.target.value)}
           />
           <span className="sl-date-sep">—</span>
-          <input
+          <input aria-label="To date"
             type="date"
             className="sl-date-input"
             value={dateTo}

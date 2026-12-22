@@ -497,3 +497,5 @@
   .cb-section-header { flex-direction: column; align-items: flex-start; }
   .cb-fab-wrap      { bottom: 1.25rem; right: 1.25rem; }
 }
+
+.cb-btn-whatsapp { background: #0f7a3d; }

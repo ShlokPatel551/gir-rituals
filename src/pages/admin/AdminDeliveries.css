@@ -18,7 +18,7 @@
   font-family: var(--admin-font-display);
   font-size: 1.5rem;
   font-weight: 700;
-  color: #1e3a2b;
+  color: #7B5233;
   margin: 0;
 }
 
@@ -91,7 +91,7 @@
 .del-date-btn:hover:not(.del-date-btn-active) { background: #f9fafb; }
 
 .del-date-btn-active {
-  background: #1e3a2b;
+  background: #7B5233;
   color: #fff;
 }
 
@@ -116,14 +116,14 @@
 
 .del-date-cal-icon {
   font-size: 14px !important;
-  color: #9ca3af;
+  color: #6b7280;
 }
 
 .del-date-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  background: #1e3a2b;
+  background: #7B5233;
   color: #fff;
   padding: 0.3rem 0.875rem;
   border-radius: 9999px;
@@ -160,7 +160,7 @@
   box-shadow: 0 1px 3px rgba(0,0,0,0.06);
 }
 
-.del-metric-dark   { border-left-color: #1e3a2b; }
+.del-metric-dark   { border-left-color: #7B5233; }
 .del-metric-green  { border-left-color: #16a34a; }
 .del-metric-yellow { border-left-color: #eab308; }
 .del-metric-gray   { border-left-color: #9ca3af; }
@@ -170,7 +170,7 @@
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: #9ca3af;
+  color: #6b7280;
   margin: 0 0 0.25rem;
 }
 
@@ -178,7 +178,7 @@
   font-family: var(--admin-font-display);
   font-size: 2.125rem;
   font-weight: 700;
-  color: #1e3a2b;
+  color: #7B5233;
   line-height: 1.1;
   margin: 0 0 0.25rem;
 }
@@ -189,7 +189,7 @@
 
 .del-metric-sub {
   font-size: 0.6875rem;
-  color: #9ca3af;
+  color: #6b7280;
   margin: 0;
 }
 
@@ -254,7 +254,7 @@
 .del-checkbox {
   width: 15px;
   height: 15px;
-  accent-color: #1e3a2b;
+  accent-color: #7B5233;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -273,7 +273,7 @@
 }
 
 .del-table thead tr {
-  background: #1e3a2b;
+  background: #7B5233;
 }
 
 .del-table thead th {
@@ -330,8 +330,8 @@
 .del-row-paused      { opacity: 0.65; }
 .del-row-selected td { background: rgba(30, 58, 43, 0.05); }
 
-.del-cell-muted    { color: #9ca3af; }
-.del-cell-addr     { font-size: 0.625rem; color: #9ca3af; max-width: 180px; }
+.del-cell-muted    { color: #6b7280; }
+.del-cell-addr     { font-size: 0.625rem; color: #6b7280; max-width: 180px; }
 .del-cell-product  { font-weight: 600; color: #111827; }
 .del-cell-clientid { font-weight: 500; letter-spacing: 0.03em; }
 .del-cell-right    { text-align: right; }
@@ -351,7 +351,7 @@
   transition: color 0.15s;
 }
 
-.del-customer-link:hover { color: #1e3a2b; text-decoration: underline; }
+.del-customer-link:hover { color: #7B5233; text-decoration: underline; }
 
 /* ── Badges ── */
 .del-badge {
@@ -367,7 +367,7 @@
 
 /* Delivery status */
 .del-badge-delivered { background: #e7f5e9; color: #2e7d32; }
-.del-badge-pending   { background: #fff9c4; color: #f57f17; }
+.del-badge-pending   { background: #fff9c4; color: #8a4b00; }
 .del-badge-paused    { background: #e3f2fd; color: #1976d2; }
 
 /* Type */
@@ -379,7 +379,7 @@
 .del-amt-monthly { background: #fff7ed; border: 1px solid #fed7aa; color: #c2410c; }
 .del-amt-paid    { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; }
 .del-amt-added   { background: #eef2ff; border: 1px solid #c7d2fe; color: #4338ca; }
-.del-amt-none    { background: #f9fafb; border: 1px solid #e5e7eb; color: #9ca3af; }
+.del-amt-none    { background: #f9fafb; border: 1px solid #e5e7eb; color: #6b7280; }
 
 /* ── Action buttons ── */
 .del-actions {
@@ -390,7 +390,7 @@
 
 .del-action-primary {
   padding: 0.25rem 0.5rem;
-  background: #1e3a2b;
+  background: #7B5233;
   color: #fff;
   border: none;
   border-radius: 0.2rem;
@@ -432,7 +432,7 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 3rem 1rem;
-  color: #9ca3af;
+  color: #6b7280;
   font-size: 0.875rem;
 }
 
@@ -449,7 +449,7 @@
 .del-retry-btn {
   margin-top: 0.25rem;
   padding: 0.375rem 1rem;
-  background: #1e3a2b;
+  background: #7B5233;
   color: #fff;
   border: none;
   border-radius: 0.375rem;
@@ -495,7 +495,7 @@
 
 .del-view-btn:last-child { border-right: none; }
 .del-view-btn:hover:not(.del-view-btn-active) { background: #f9fafb; }
-.del-view-btn-active { background: #1e3a2b; color: #fff; }
+.del-view-btn-active { background: #7B5233; color: #fff; }
 
 /* ── Card grid ── */
 .del-cards-grid {
@@ -553,7 +553,7 @@
 .dc-type-pill.del-type-subscription {
   background: rgba(216,243,220,0.85);
   border: none;
-  color: #1b4332;
+  color: #7B5233;
 }
 
 .dc-header .del-type-extra,
@@ -602,7 +602,7 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #9ca3af;
+  color: #6b7280;
 }
 
 .dc-status-badge {
@@ -667,7 +667,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #9ca3af;
+  color: #6b7280;
   margin: 0 0 0.125rem;
 }
 
@@ -684,7 +684,7 @@
 
 .dc-detail-sub {
   font-size: 0.625rem;
-  color: #9ca3af;
+  color: #6b7280;
   margin: 0.1rem 0 0;
 }
 
@@ -712,7 +712,7 @@
 .dc-contact-val {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #1b4332;
+  color: #7B5233;
   margin: 0;
 }
 
@@ -728,7 +728,7 @@
 .dc-footer-primary {
   flex: 1;
   padding: 0.5rem;
-  background: #1e3a2b;
+  background: #7B5233;
   color: #fff;
   border: none;
   border-radius: 0.375rem;
@@ -757,3 +757,7 @@
 }
 
 .dc-footer-secondary:hover { background: #f3f4f6; }
+
+@media (max-width: 600px) {
+  .del-date-controls, .del-date-btn-group { flex-wrap: wrap; }
+}

@@ -1,3 +1,4 @@
+import { formatDate } from "../../lib/format";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
@@ -113,7 +114,7 @@ function AdminOrders() {
                     <td className="om-td om-td-muted">{o.client_id}</td>
                     <td className="om-td om-td-product">{o.product_name}</td>
                     <td className="om-td om-td-center">{o.qty}</td>
-                    <td className="om-td">{o.start_date}</td>
+                    <td className="om-td">{formatDate(o.start_date)}</td>
                     <td className="om-td"><div className="om-amount">₹{Number(o.total ?? 0).toLocaleString("en-IN")}</div></td>
                     <td className="om-td om-td-center">
                       <span className={`om-status-badge ${st.cls}`}><span className="om-status-dot" />{st.label}</span>

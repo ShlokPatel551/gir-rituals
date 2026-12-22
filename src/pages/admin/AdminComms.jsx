@@ -465,7 +465,7 @@ function AdminComms() {
               <div className="comms-form-row2">
                 <div className="comms-form-group">
                   <label className="comms-form-label">Channel</label>
-                  <select className="comms-form-select" value={bChannel} onChange={e => setBChannel(e.target.value)}>
+                  <select aria-label="Channel" className="comms-form-select" value={bChannel} onChange={e => setBChannel(e.target.value)}>
                     <option value="whatsapp">WhatsApp</option>
                     <option value="sms">SMS</option>
                     <option value="email">Email</option>
@@ -473,7 +473,7 @@ function AdminComms() {
                 </div>
                 <div className="comms-form-group">
                   <label className="comms-form-label">Segment</label>
-                  <select className="comms-form-select" value={bSegment} onChange={e => setBSegment(e.target.value)}>
+                  <select aria-label="Segment" className="comms-form-select" value={bSegment} onChange={e => setBSegment(e.target.value)}>
                     <option value="all">All Customers</option>
                     <option value="active">Active Subscribers</option>
                     <option value="inactive">Inactive / Churned</option>

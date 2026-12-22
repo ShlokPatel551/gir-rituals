@@ -124,7 +124,7 @@ function AdminCreateBanner() {
                 <label className="cbn-label">Small label / eyebrow text</label>
                 <div className="cbn-input-icon-wrap">
                   <span className="cbn-input-icon">🌧️</span>
-                  <input
+                  <input aria-label="Small label / eyebrow text"
                     type="text"
                     className="cbn-input cbn-input-pl"
                     value={eyebrow}
@@ -137,7 +137,7 @@ function AdminCreateBanner() {
                 <label className="cbn-label">
                   Main title (large text) <span className="cbn-required">*</span>
                 </label>
-                <input
+                <input aria-label="Main title"
                   type="text"
                   className="cbn-input"
                   value={title}
@@ -148,7 +148,7 @@ function AdminCreateBanner() {
 
               <div className="cbn-field">
                 <label className="cbn-label">Subtitle</label>
-                <input
+                <input aria-label="Subtitle"
                   type="text"
                   className="cbn-input"
                   value={subtitle}
@@ -158,7 +158,7 @@ function AdminCreateBanner() {
 
               <div className="cbn-field">
                 <label className="cbn-label">Button text</label>
-                <input
+                <input aria-label="Button text"
                   type="text"
                   className="cbn-input"
                   value={buttonText}
@@ -204,7 +204,7 @@ function AdminCreateBanner() {
 
               <div className="cbn-field">
                 <label className="cbn-label">Product image / icon on banner</label>
-                <select
+                <select aria-label="Product image / icon on banner"
                   className="cbn-select"
                   value={product}
                   onChange={e => setProduct(e.target.value)}
@@ -265,7 +265,7 @@ function AdminCreateBanner() {
                   <label className="cbn-label">
                     Start date <span className="cbn-required">*</span>
                   </label>
-                  <input
+                  <input aria-label="Start date"
                     type="date"
                     className="cbn-input"
                     value={startDate}
@@ -277,7 +277,7 @@ function AdminCreateBanner() {
                   <label className="cbn-label">
                     End date <span className="cbn-required">*</span>
                   </label>
-                  <input
+                  <input aria-label="End date"
                     type="date"
                     className="cbn-input"
                     value={endDate}
@@ -289,7 +289,7 @@ function AdminCreateBanner() {
 
               <div className="cbn-field">
                 <label className="cbn-label">Link banner to (optional)</label>
-                <select
+                <select aria-label="Link banner to"
                   className="cbn-select"
                   value={linkTo}
                   onChange={e => setLinkTo(e.target.value)}
@@ -303,7 +303,7 @@ function AdminCreateBanner() {
 
               <div className="cbn-field">
                 <label className="cbn-label">Display order (position in carousel)</label>
-                <select
+                <select aria-label="Display order"
                   className="cbn-select"
                   value={displayOrder}
                   onChange={e => setDisplayOrder(e.target.value)}

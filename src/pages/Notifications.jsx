@@ -1,3 +1,4 @@
+import { formatDate, formatTime as timeOf, parseDate } from "../lib/format";
 import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -30,8 +31,8 @@ function inferType(n) {
 
 function assignGroup(timeStr) {
   if (!timeStr) return "older";
-  const d = new Date(timeStr);
-  if (isNaN(d)) return "older";
+  const d = parseDate(timeStr);
+  if (!d) return "older";
   const diffHours = (Date.now() - d) / 3600000;
   if (diffHours < 24)  return "today";
   if (diffHours < 168) return "week";
@@ -40,13 +41,13 @@ function assignGroup(timeStr) {
 
 function formatTime(timeStr) {
   if (!timeStr) return "";
-  const d = new Date(timeStr);
-  if (isNaN(d)) return timeStr;
+  const d = parseDate(timeStr);
+  if (!d) return timeStr;
   const diffHours = (Date.now() - d) / 3600000;
-  const timeOnly = d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  const timeOnly = timeOf(timeStr);
   if (diffHours < 24) return timeOnly;
   if (diffHours < 48) return `Yesterday, ${timeOnly}`;
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + `, ${timeOnly}`;
+  return formatDate(timeStr, { day: "numeric", month: "short" }) + `, ${timeOnly}`;
 }
 
 function toNormalized(n) {

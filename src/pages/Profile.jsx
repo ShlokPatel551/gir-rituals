@@ -32,10 +32,10 @@ function PersonalInfoForm({ user, onSave }) {
   const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
   return <form className="card" style={{ marginBottom: "1rem" }} onSubmit={(e) => { e.preventDefault(); onSave(form, "Personal info saved."); }}>
       <h3>Personal Info</h3>
-      <div className="form-group"><label>First name</label><input required value={form.firstName} onChange={set("firstName")} /></div>
-      <div className="form-group"><label>Last name</label><input required value={form.lastName} onChange={set("lastName")} /></div>
-      <div className="form-group"><label>Email (cannot be changed)</label><input value={user.email ?? ""} readOnly /></div>
-      <div className="form-group"><label>Phone</label><input type="tel" required value={form.phone} onChange={set("phone")} /></div>
+      <div className="form-group"><label>First name</label><input aria-label="First name" required value={form.firstName} onChange={set("firstName")} /></div>
+      <div className="form-group"><label>Last name</label><input aria-label="Last name" required value={form.lastName} onChange={set("lastName")} /></div>
+      <div className="form-group"><label>Email (cannot be changed)</label><input aria-label="Email" value={user.email ?? ""} readOnly /></div>
+      <div className="form-group"><label>Phone</label><input aria-label="Phone" type="tel" required value={form.phone} onChange={set("phone")} /></div>
       <button type="submit" className="btn btn-primary">Save Changes</button>
     </form>;
 }
@@ -44,10 +44,10 @@ function AddressForm({ title, field, address, onSave }) {
   const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
   return <form className="card" style={{ marginBottom: "1rem" }} onSubmit={(e) => { e.preventDefault(); onSave({ [field]: form }, `${title} saved.`); }}>
       <h3>{title}</h3>
-      <div className="form-group"><label>Street</label><input required value={form.street} onChange={set("street")} /></div>
-      <div className="form-group"><label>City</label><input required value={form.city} onChange={set("city")} /></div>
-      <div className="form-group"><label>State</label><input required value={form.state} onChange={set("state")} /></div>
-      <div className="form-group"><label>PIN Code</label><input required inputMode="numeric" pattern="[0-9]{6}" title="6 digits" value={form.pinCode} onChange={set("pinCode")} /></div>
+      <div className="form-group"><label>Street</label><input aria-label="Street" required value={form.street} onChange={set("street")} /></div>
+      <div className="form-group"><label>City</label><input aria-label="City" required value={form.city} onChange={set("city")} /></div>
+      <div className="form-group"><label>State</label><input aria-label="State" required value={form.state} onChange={set("state")} /></div>
+      <div className="form-group"><label>PIN Code</label><input aria-label="PIN Code" required inputMode="numeric" pattern="[0-9]{6}" title="6 digits" value={form.pinCode} onChange={set("pinCode")} /></div>
       <button type="submit" className="btn btn-secondary">Save {title}</button>
     </form>;
 }
@@ -111,9 +111,9 @@ function AccountSettings() {
         <h3>Change Password</h3>
         <form onSubmit={handleChangePassword}>
           {passError && <p style={{ color: "var(--md-error)", fontSize: "0.9rem", marginBottom: "0.75rem" }}>{passError}</p>}
-          <div className="form-group"><label>Current password</label><input type="password" required value={currentPass} onChange={(e) => setCurrentPass(e.target.value)} /></div>
-          <div className="form-group"><label>New password</label><input type="password" required value={newPass} onChange={(e) => setNewPass(e.target.value)} /></div>
-          <div className="form-group"><label>Confirm new password</label><input type="password" required value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} /></div>
+          <div className="form-group"><label>Current password</label><input aria-label="Current password" type="password" required value={currentPass} onChange={(e) => setCurrentPass(e.target.value)} /></div>
+          <div className="form-group"><label>New password</label><input aria-label="New password" type="password" required value={newPass} onChange={(e) => setNewPass(e.target.value)} /></div>
+          <div className="form-group"><label>Confirm new password</label><input aria-label="Confirm new password" type="password" required value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} /></div>
           <button type="submit" className="btn btn-secondary">Update Password</button>
         </form>
       </div>
@@ -145,7 +145,7 @@ function AccountSettings() {
         {showAddMethod && <div style={{ marginTop: "1rem", padding: "0.75rem", background: "var(--green-50)", borderRadius: 8 }}>
             <div className="form-group">
               <label>Type</label>
-              <select value={newMethodType} onChange={(e) => setNewMethodType(e.target.value)}>
+              <select aria-label="Type" value={newMethodType} onChange={(e) => setNewMethodType(e.target.value)}>
                 <option value="upi">UPI</option>
                 <option value="card">Credit / Debit Card</option>
                 <option value="netbanking">Net Banking</option>
@@ -195,7 +195,7 @@ function Feedback() {
       <div className="card">
         <p style={{ marginBottom: "0.75rem" }}>Rate your experience</p>
         <div style={{ display: "flex", gap: "0.25rem", marginBottom: "1rem" }}>
-          {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" onClick={() => setRating(n)} style={{ background: "none", fontSize: "1.5rem" }}>{n <= rating ? "\u2605" : "\u2606"}</button>)}
+          {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-label={`${n} star${n > 1 ? "s" : ""}`} aria-pressed={n <= rating} onClick={() => setRating(n)} style={{ background: "none", fontSize: "1.5rem" }}>{n <= rating ? "\u2605" : "\u2606"}</button>)}
         </div>
         <textarea rows={4} maxLength={1900} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Tell us more…" style={{ width: "100%", padding: "0.75rem", borderRadius: 8, border: "1px solid var(--border)" }} />
         <button type="button" className="btn btn-primary" style={{ marginTop: "1rem" }} disabled={sending} onClick={handleSubmit}>{sending ? "Sending…" : "Submit"}</button>

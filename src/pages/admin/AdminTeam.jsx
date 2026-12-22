@@ -1,3 +1,4 @@
+import { formatDate } from "../../lib/format";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 
@@ -60,31 +61,31 @@ function AddMemberModal({ onClose, onAdded }) {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
             <div>
               <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "#374151", display: "block", marginBottom: 4 }}>First Name *</label>
-              <input value={form.firstName} onChange={e => setForm(f => ({ ...f, firstName: e.target.value }))} required
+              <input aria-label="First Name" value={form.firstName} onChange={e => setForm(f => ({ ...f, firstName: e.target.value }))} required
                 style={{ width: "100%", padding: "0.5rem 0.75rem", borderRadius: 8, border: "1px solid #d1d5db", fontSize: "0.9rem", boxSizing: "border-box" }} />
             </div>
             <div>
               <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "#374151", display: "block", marginBottom: 4 }}>Last Name</label>
-              <input value={form.lastName} onChange={e => setForm(f => ({ ...f, lastName: e.target.value }))}
+              <input aria-label="Last Name" value={form.lastName} onChange={e => setForm(f => ({ ...f, lastName: e.target.value }))}
                 style={{ width: "100%", padding: "0.5rem 0.75rem", borderRadius: 8, border: "1px solid #d1d5db", fontSize: "0.9rem", boxSizing: "border-box" }} />
             </div>
           </div>
 
           <div>
             <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "#374151", display: "block", marginBottom: 4 }}>Email *</label>
-            <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} required
+            <input aria-label="Email" type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} required
               style={{ width: "100%", padding: "0.5rem 0.75rem", borderRadius: 8, border: "1px solid #d1d5db", fontSize: "0.9rem", boxSizing: "border-box" }} />
           </div>
 
           <div>
             <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "#374151", display: "block", marginBottom: 4 }}>Password *</label>
-            <input type="password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} required minLength={8}
+            <input aria-label="Password" type="password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} required minLength={8}
               style={{ width: "100%", padding: "0.5rem 0.75rem", borderRadius: 8, border: "1px solid #d1d5db", fontSize: "0.9rem", boxSizing: "border-box" }} />
           </div>
 
           <div>
             <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "#374151", display: "block", marginBottom: 4 }}>Role *</label>
-            <select value={form.adminRole} onChange={e => setForm(f => ({ ...f, adminRole: e.target.value }))}
+            <select aria-label="Role" value={form.adminRole} onChange={e => setForm(f => ({ ...f, adminRole: e.target.value }))}
               style={{ width: "100%", padding: "0.5rem 0.75rem", borderRadius: 8, border: "1px solid #d1d5db", fontSize: "0.9rem", boxSizing: "border-box", background: "#fff" }}>
               <option value="manager">Manager — Operations</option>
               <option value="accountant">Accountant — Finance</option>
@@ -99,7 +100,7 @@ function AddMemberModal({ onClose, onAdded }) {
               Cancel
             </button>
             <button type="submit" disabled={loading}
-              style={{ flex: 1, padding: "0.6rem", borderRadius: 8, border: "none", background: "#4a7c59", color: "#fff", cursor: loading ? "not-allowed" : "pointer", fontWeight: 600, fontSize: "0.9rem", opacity: loading ? 0.7 : 1 }}>
+              style={{ flex: 1, padding: "0.6rem", borderRadius: 8, border: "none", background: "#7B5233", color: "#fff", cursor: loading ? "not-allowed" : "pointer", fontWeight: 600, fontSize: "0.9rem", opacity: loading ? 0.7 : 1 }}>
               {loading ? "Adding…" : "Add Member"}
             </button>
           </div>
@@ -154,7 +155,7 @@ function AdminTeam() {
           <p style={{ margin: "0.25rem 0 0", color: "#6b7280", fontSize: "0.9rem" }}>Manage admin access and role permissions.</p>
         </div>
         <button type="button" onClick={() => setShowAdd(true)}
-          style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.6rem 1.25rem", borderRadius: 10, border: "none", background: "#4a7c59", color: "#fff", fontWeight: 600, fontSize: "0.9rem", cursor: "pointer" }}>
+          style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.6rem 1.25rem", borderRadius: 10, border: "none", background: "#7B5233", color: "#fff", fontWeight: 600, fontSize: "0.9rem", cursor: "pointer" }}>
           <span className="material-symbols-outlined" style={{ fontSize: 18 }}>person_add</span>
           Add Member
         </button>
@@ -174,7 +175,7 @@ function AdminTeam() {
       {error   && <p style={{ color: "#dc2626" }}>{error}</p>}
 
       {!loading && !error && (
-        <div style={{ background: "#fff", borderRadius: 16, border: "1px solid #e5e7eb", overflow: "hidden" }}>
+        <div style={{ background: "#fff", borderRadius: 16, border: "1px solid #e5e7eb", overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ background: "#f9fafb", borderBottom: "1px solid #e5e7eb" }}>
@@ -200,7 +201,7 @@ function AdminTeam() {
                   </td>
                   <td style={{ padding: "1rem 1.25rem", color: "#6b7280", fontSize: "0.875rem" }}>{m.email}</td>
                   <td style={{ padding: "1rem 1.25rem" }}>
-                    <select
+                    <select aria-label={`Role of ${m.firstName}`}
                       value={m.adminRole}
                       disabled={changingRole === m.id}
                       onChange={e => handleRoleChange(m, e.target.value)}
@@ -216,7 +217,7 @@ function AdminTeam() {
                     </select>
                   </td>
                   <td style={{ padding: "1rem 1.25rem", color: "#6b7280", fontSize: "0.875rem" }}>
-                    {new Date(m.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                    {formatDate(m.createdAt)}
                   </td>
                   <td style={{ padding: "1rem 1.25rem" }}>
                     <button type="button" onClick={() => handleRemove(m)}

@@ -209,7 +209,7 @@
 
 .od-val-sub {
   font-size: 0.75rem;
-  color: #9aa3a0;
+  color: #6b7280;
   margin: 2px 0 0;
 }
 
@@ -286,7 +286,7 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #9aa3a0;
+  color: #6b7280;
   margin: 0 0 4px;
 }
 
@@ -303,7 +303,7 @@
   justify-content: center;
   gap: 12px;
   padding: 60px 24px;
-  color: #9aa3a0;
+  color: #6b7280;
 }
 
 .od-placeholder .material-symbols-outlined { font-size: 3rem; }

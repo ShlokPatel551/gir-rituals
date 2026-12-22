@@ -1,3 +1,4 @@
+import { rupees } from "../lib/format";
 import { useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -86,7 +87,7 @@ function ProductDetail() {
         <span style={{ fontSize: "4rem" }}>{product.image}</span>
         <h1 className="page-title" style={{ marginTop: "0.5rem" }}>{product.name}</h1>
         <p style={{ fontSize: "1.25rem", fontWeight: 600, color: "var(--green-700)" }}>
-          ₹{product.price}/{product.unit}
+          {rupees(product.price)}/{product.unit}
         </p>
         <button
     type="button"
@@ -180,7 +181,7 @@ function ProductDetail() {
                 <div style={{ fontSize: "2rem", marginBottom: "0.25rem" }}>{rp.image}</div>
                 <strong style={{ fontSize: "0.8rem" }}>{rp.name}</strong>
                 <p style={{ fontSize: "0.8rem", color: "var(--green-700)", fontWeight: 600 }}>
-                  ₹{rp.price}/{rp.unit}
+                  {rupees(rp.price)}/{rp.unit}
                 </p>
               </Link>)}
           </div>
@@ -197,7 +198,7 @@ function ProductDetail() {
             </p>
             <div className="form-group">
               <label>Daily quantity ({product.unit})</label>
-              <input
+              <input aria-label="Daily quantity"
     type="number"
     min={1}
     value={subQty}
@@ -205,7 +206,7 @@ function ProductDetail() {
   />
             </div>
             <p style={{ fontSize: "0.85rem", color: "var(--green-700)", fontWeight: 600, marginBottom: "1rem" }}>
-              ₹{product.price * subQty}/{product.unit} per day
+              {rupees(product.price * subQty)}/{product.unit} per day
             </p>
             <div style={{ display: "flex", gap: "0.75rem" }}>
               <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setSubscribeModal(false)}>

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { api } from "../lib/api";
 import { cartTotals } from "../lib/cartTotals";
+import { rupees } from "../lib/format";
 
 function loadRazorpayScript() {
   return new Promise((resolve) => {
@@ -35,7 +36,7 @@ async function openRazorpay(orderData, user, description) {
         email:   user?.email ?? '',
         contact: user?.phone ?? '',
       },
-      theme: { color: '#4a7c59' },
+      theme: { color: '#7B5233' },
       handler: (r) => resolve({
         razorpay_order_id:   r.razorpay_order_id,
         razorpay_payment_id: r.razorpay_payment_id,
@@ -126,20 +127,20 @@ function Payment() {
       <div className="card" style={{ marginBottom: "1rem" }}>
         <h3 style={{ marginBottom: "0.75rem" }}>{isCheckout ? "Order Summary" : `Bill — ${bill.period}`}</h3>
         <div style={{ display: "flex", justifyContent: "space-between", padding: "0.4rem 0", borderBottom: "1px solid var(--border)" }}>
-          <span>{isCheckout ? "Subtotal" : "Bill total (incl. GST)"}</span><span>₹{subtotal.toFixed(2)}</span>
+          <span>{isCheckout ? "Subtotal" : "Bill total (incl. GST)"}</span><span>{rupees(subtotal)}</span>
         </div>
         {isCheckout && (
           <div style={{ display: "flex", justifyContent: "space-between", padding: "0.4rem 0", borderBottom: "1px solid var(--border)", color: "var(--text-muted)", fontSize: "0.9rem" }}>
-            <span>GST (5%)</span><span>₹{gst.toFixed(2)}</span>
+            <span>GST (5%)</span><span>{rupees(gst)}</span>
           </div>
         )}
         {walletApplied > 0 && (
           <div style={{ display: "flex", justifyContent: "space-between", padding: "0.4rem 0", borderBottom: "1px solid var(--border)", color: "var(--green-700)", fontSize: "0.9rem" }}>
-            <span>Wallet credit applied</span><span>− ₹{walletApplied.toFixed(2)}</span>
+            <span>Wallet credit applied</span><span>− {rupees(walletApplied)}</span>
           </div>
         )}
         <div style={{ display: "flex", justifyContent: "space-between", padding: "0.5rem 0", fontWeight: 700, fontSize: "1.1rem" }}>
-          <span>Net Payable</span><span>₹{netPayable.toFixed(2)}</span>
+          <span>Net Payable</span><span>{rupees(netPayable)}</span>
         </div>
       </div>
 
@@ -149,7 +150,7 @@ function Payment() {
             <input type="checkbox" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />
             <div>
               <strong>Use Wallet Balance</strong>
-              <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", margin: 0 }}>Available: ₹{walletBalance.toFixed(2)}</p>
+              <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", margin: 0 }}>Available: {rupees(walletBalance)}</p>
             </div>
           </label>
         </div>
@@ -175,7 +176,7 @@ function Payment() {
       )}
 
       <button type="button" className="btn btn-primary" onClick={handlePay} disabled={processing || !checkoutReady} style={{ width: "100%" }}>
-        {processing ? "Processing…" : netPayable === 0 ? (walletApplied > 0 ? "Pay from Wallet" : "Confirm") : `Pay ₹${netPayable.toFixed(2)}`}
+        {processing ? "Processing…" : netPayable === 0 ? (walletApplied > 0 ? "Pay from Wallet" : "Confirm") : `Pay ${rupees(netPayable)}`}
       </button>
       <Link to={isCheckout ? "/cart" : "/bills"} className="btn btn-ghost" style={{ display: "block", textAlign: "center", marginTop: "0.75rem" }}>Cancel</Link>
     </div>
@@ -186,12 +187,13 @@ function PaymentSuccess() {
   const [searchParams] = useSearchParams();
   const amount  = searchParams.get("amount");
   const orderId = searchParams.get("orderId");
+  if (!amount || !orderId) return <Navigate to="/orders" replace />;
   return (
     <div className="payment-success">
       <div className="check">✓</div>
       <h1>Payment Successful</h1>
       <p style={{ margin: "1rem 0", color: "var(--text-muted)" }}>
-        {orderId} · ₹{amount} paid
+        {Number(amount) > 0 ? `${rupees(amount)} paid` : "Paid from your wallet or billed monthly"}<br />Reference: {orderId}
       </p>
       <p style={{ fontSize: "0.9rem", marginBottom: "2rem" }}>You can see the details in your orders, schedule and bills.</p>
       <Link to="/home" className="btn btn-primary" style={{ marginBottom: "0.5rem", maxWidth: 280 }}>Go to Home</Link>
@@ -203,11 +205,12 @@ function PaymentSuccess() {
 function PaymentFailure() {
   const [searchParams] = useSearchParams();
   const amount = searchParams.get("amount");
+  if (!amount) return <Navigate to="/bills" replace />;
   return (
     <div className="payment-failure">
       <div style={{ fontSize: "4rem" }}>✕</div>
       <h1>Payment Failed</h1>
-      <p style={{ margin: "1rem 0" }}>Could not process ₹{amount}. Your cart is preserved.</p>
+      <p style={{ margin: "1rem 0" }}>Could not process {rupees(amount)}. Your cart is preserved.</p>
       <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "1.5rem" }}>Please try again or use a different payment method.</p>
       <Link to="/bills" className="btn btn-primary" style={{ marginBottom: "0.5rem", maxWidth: 280 }}>Back to Bills</Link>
       <Link to="/checkout" className="btn btn-secondary" style={{ marginBottom: "0.5rem", maxWidth: 280 }}>Change Method</Link>

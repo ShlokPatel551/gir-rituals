@@ -1,3 +1,4 @@
+import { rupees } from "../lib/format";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
@@ -62,7 +63,7 @@ function FavCard({ p, onRemove, onAddToCart }) {
             <Link to={`/products/${p.id}`} className="fv-name-link">{p.name}</Link>
           </h3>
           <span className="fv-price">
-            ₹{p.price}<span className="fv-unit">/{p.unit}</span>
+            {rupees(p.price)}<span className="fv-unit">/{p.unit}</span>
           </span>
         </div>
 

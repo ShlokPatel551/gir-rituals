@@ -1,16 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
+import { indiaDate } from "../../lib/format";
 import "./AdminDeliveries.css";
 
+// Deliveries run on India dates, whatever timezone the device is in
 function getDateWithOffset(offset) {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return d;
+  return new Date(`${indiaDate(offset)}T00:00:00`);
 }
 
 function toISODate(d) {
-  return d.toISOString().slice(0, 10);
+  return d.toLocaleDateString("en-CA");
 }
 
 function formatShort(d) {
@@ -209,7 +209,7 @@ function AdminDeliveries() {
               </button>
             ))}
             <div className="del-date-input-wrap">
-              <input className="del-date-input" type="text" readOnly value={dateShort} />
+              <input className="del-date-input" aria-label="Date shown" type="text" readOnly value={dateShort} />
               <span className="material-symbols-outlined del-date-cal-icon">calendar_today</span>
             </div>
           </div>
@@ -249,7 +249,7 @@ function AdminDeliveries() {
         <div className="del-table-control-header">
           <div className="del-table-header-left">
             {viewMode === "table" && (
-              <input type="checkbox" className="del-checkbox" checked={allChecked} onChange={toggleAll} />
+              <input type="checkbox" className="del-checkbox" aria-label="Select all deliveries" checked={allChecked} onChange={toggleAll} />
             )}
             <span className="del-table-header-title">All deliveries — {dateTable}</span>
             <span className="del-count-badge">{counts.total} entries</span>
@@ -346,7 +346,7 @@ function GroupRows({ group, groupChecked, selectedRows, dateTable, onToggleGroup
       <tr className="del-group-row">
         <td colSpan={14}>
           <div className="del-group-cell">
-            <input type="checkbox" className="del-checkbox" checked={groupChecked} onChange={onToggleGroup} />
+            <input type="checkbox" className="del-checkbox" aria-label={`Select all for ${group.displayName}`} checked={groupChecked} onChange={onToggleGroup} />
             <span>
               {group.clientId} — {group.displayName.toUpperCase()} — {group.items.length} ITEM{group.items.length !== 1 ? "S" : ""} TODAY
             </span>

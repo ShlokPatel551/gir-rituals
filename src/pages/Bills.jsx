@@ -1,29 +1,13 @@
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
+import { formatDate, indiaDate, rupees } from "../lib/format";
 import "./Bills.css";
-
-/* ── Static chart / mix data ─────────────────────────────────── */
-const CHART_MONTHS = [
-  { label: "JAN", height: 96,  amount: 1200 },
-  { label: "FEB", height: 128, amount: 1680 },
-  { label: "MAR", height: 112, amount: 1450 },
-  { label: "APR", height: 160, amount: 2450, highlight: true },
-  { label: "MAY", height: 80,  amount: 980  },
-  { label: "JUN", height: 144, amount: 1890 },
-];
-
-const RITUAL_MIX = [
-  { name: "A2 Gir Milk",   pct: 65 },
-  { name: "Vedic Ghee",    pct: 25 },
-  { name: "Organic Honey", pct: 10 },
-];
 
 /* ── Helpers ─────────────────────────────────────────────────── */
 function isOverdue(bill) {
   if (bill.status !== "unpaid") return false;
-  const due = new Date(bill.dueDate);
-  return !isNaN(due) && due < new Date();
+  return !!bill.dueDate && bill.dueDate < indiaDate();
 }
 
 function billInvoiceId(bill) {
@@ -41,8 +25,8 @@ function generateInvoice(bill, user) {
         <tr>
           <td>${it.description ?? "—"}</td>
           <td class="center">${it.qty ?? 1}</td>
-          <td class="right">₹${Number(it.rate ?? 0).toFixed(2)}</td>
-          <td class="right amount-cell">₹${Number(it.amount ?? 0).toFixed(2)}</td>
+          <td class="right">${rupees(it.rate)}</td>
+          <td class="right amount-cell">${rupees(it.amount)}</td>
         </tr>`).join("")
     : `<tr><td colspan="4" class="center muted">No line items on record.</td></tr>`;
 
@@ -65,22 +49,22 @@ function generateInvoice(bill, user) {
   /* Header */
   .inv-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:40px;padding-bottom:24px;border-bottom:2px solid #f2e9dc}
   .brand-name{font-size:26px;font-weight:700;color:#7B5233;letter-spacing:-0.5px;margin-bottom:2px}
-  .brand-tag{font-size:11px;color:#9A7B68;letter-spacing:0.08em;text-transform:uppercase}
+  .brand-tag{font-size:11px;color:#7d6250;letter-spacing:0.08em;text-transform:uppercase}
   .brand-contact{font-size:11px;color:#6B5040;margin-top:8px;line-height:1.7}
   .inv-badge{text-align:right}
-  .inv-badge-label{font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#9A7B68;margin-bottom:4px}
+  .inv-badge-label{font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#7d6250;margin-bottom:4px}
   .inv-id{font-size:22px;font-weight:700;color:#7B5233}
 
   /* Meta grid */
   .inv-meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;background:#f9f3e9;border-radius:12px;padding:20px 24px;margin-bottom:32px}
-  .meta-label{font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#9A7B68;margin-bottom:4px}
+  .meta-label{font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#7d6250;margin-bottom:4px}
   .meta-value{font-size:13px;font-weight:600;color:#3C2A21}
   .meta-value.paid-color{color:#2e7d32}
   .meta-value.due-color{color:#ba1a1a}
 
   /* Bill to */
   .bill-to{margin-bottom:32px}
-  .section-label{font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#9A7B68;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #f2e9dc}
+  .section-label{font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#7d6250;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #f2e9dc}
   .bill-to-name{font-size:15px;font-weight:700;color:#3C2A21;margin-bottom:2px}
   .bill-to-detail{font-size:12px;color:#6B5040;line-height:1.7}
 
@@ -95,7 +79,7 @@ function generateInvoice(bill, user) {
   .right{text-align:right}
   .center{text-align:center}
   .amount-cell{font-weight:600;color:#7B5233}
-  .muted{color:#9A7B68;font-style:italic;padding:20px}
+  .muted{color:#7d6250;font-style:italic;padding:20px}
 
   /* Totals */
   .totals-section{display:flex;justify-content:flex-end;margin-top:0}
@@ -114,7 +98,7 @@ function generateInvoice(bill, user) {
 
   /* Footer */
   .inv-footer{margin-top:40px;padding-top:20px;border-top:1px solid #f2e9dc;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px}
-  .footer-note{font-size:11px;color:#9A7B68;line-height:1.7}
+  .footer-note{font-size:11px;color:#7d6250;line-height:1.7}
   .footer-brand{font-size:12px;font-weight:700;color:#7B5233;text-align:right}
 </style>
 </head>
@@ -188,7 +172,7 @@ function generateInvoice(bill, user) {
     <div class="totals-box">
       <div class="totals-row">
         <span class="lbl">Subtotal</span>
-        <span>₹${Number(bill.amount).toFixed(2)}</span>
+        <span>${rupees(bill.amount)}</span>
       </div>
       <div class="totals-row">
         <span class="lbl">GST / Tax</span>
@@ -196,7 +180,7 @@ function generateInvoice(bill, user) {
       </div>
       <div class="totals-row totals-total">
         <span class="lbl">Total Due</span>
-        <span>₹${Number(bill.amount).toFixed(2)}</span>
+        <span>${rupees(bill.amount)}</span>
       </div>
     </div>
   </div>
@@ -215,7 +199,7 @@ function generateInvoice(bill, user) {
       For queries, write to support@girrituals.com or call +91 98765 43210.<br/>
       This is a computer-generated invoice and does not require a signature.
     </div>
-    <div class="footer-brand">GIR RITUALS<br/><span style="font-weight:400;color:#9A7B68;font-size:11px">Pure · Natural · Daily</span></div>
+    <div class="footer-brand">GIR RITUALS<br/><span style="font-weight:400;color:#7d6250;font-size:11px">Pure · Natural · Daily</span></div>
   </div>
 
 </div>
@@ -254,12 +238,12 @@ function generateStatementPdf(entries, month, user) {
   .page{max-width:900px;margin:0 auto;padding:48px 40px}
   .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:2px solid #f2e9dc}
   .brand{font-size:22px;font-weight:700;color:#7B5233}
-  .brand-sub{font-size:11px;color:#9A7B68;letter-spacing:0.08em;text-transform:uppercase;margin-top:2px}
+  .brand-sub{font-size:11px;color:#7d6250;letter-spacing:0.08em;text-transform:uppercase;margin-top:2px}
   .stmt-label{text-align:right}
   .stmt-title{font-size:18px;font-weight:700;color:#7B5233}
-  .stmt-sub{font-size:11px;color:#9A7B68;margin-top:4px}
+  .stmt-sub{font-size:11px;color:#7d6250;margin-top:4px}
   .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;background:#f9f3e9;border-radius:10px;padding:16px 20px;margin-bottom:28px}
-  .meta-label{font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#9A7B68;margin-bottom:3px}
+  .meta-label{font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#7d6250;margin-bottom:3px}
   .meta-value{font-size:13px;font-weight:600;color:#3C2A21}
   table{width:100%;border-collapse:collapse}
   th{padding:10px 14px;background:#7B5233;color:#fff;font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;text-align:left}
@@ -280,7 +264,7 @@ function generateStatementPdf(entries, month, user) {
   .s-total .lbl{color:rgba(255,255,255,0.75)}
   .net-pos{color:#c8e6c9}
   .net-neg{color:#ffcdd2}
-  .footer{margin-top:36px;padding-top:16px;border-top:1px solid #f2e9dc;font-size:11px;color:#9A7B68;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  .footer{margin-top:36px;padding-top:16px;border-top:1px solid #f2e9dc;font-size:11px;color:#7d6250;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 </style>
 </head><body>
 <div class="print-bar">
@@ -302,7 +286,7 @@ function generateStatementPdf(entries, month, user) {
       <th>Date</th><th>Transaction ID</th><th>Description</th><th>Method</th>
       <th class="right">Amount</th><th>Status</th>
     </tr></thead>
-    <tbody>${rows || `<tr><td colspan="6" style="text-align:center;padding:20px;color:#9A7B68;font-style:italic">No transactions found.</td></tr>`}</tbody>
+    <tbody>${rows || `<tr><td colspan="6" style="text-align:center;padding:20px;color:#7d6250;font-style:italic">No transactions found.</td></tr>`}</tbody>
   </table>
   <div class="summary">
     <div class="summary-box">
@@ -342,21 +326,21 @@ function BillCard({ bill, onDownload }) {
           </span>
         </div>
         <span className={`bl-bill-badge ${paid ? "bl-badge-settled" : overdue ? "bl-badge-overdue" : "bl-badge-upcoming"}`}>
-          {paid ? "Settled" : overdue ? "Overdue" : "Upcoming"}
+          {paid ? "Paid" : overdue ? "Overdue" : "Unpaid"}
         </span>
       </div>
 
       {/* Invoice info */}
       <h5 className="bl-bill-title">Invoice #{billInvoiceId(bill)}</h5>
       <p className="bl-bill-date">
-        {paid ? `Paid on ${bill.paidDate ?? "—"}` : `Due on ${bill.dueDate ?? "—"}`}
+        {paid ? `Paid on ${formatDate(bill.paidDate)}` : `Due on ${formatDate(bill.dueDate)}`}
       </p>
 
       {/* Amount + PDF */}
       <div className="bl-bill-amount-row">
         <div>
           {!paid && <p className="bl-bill-amount-lbl">Total Amount</p>}
-          <p className="bl-bill-amount">₹{Number(bill.amount).toFixed(2)}</p>
+          <p className="bl-bill-amount">{rupees(bill.amount)}</p>
         </div>
         <button type="button" className="bl-pdf-btn" onClick={() => onDownload?.()}>
           <span className="material-symbols-outlined" style={{ fontSize: 16 }}>download</span>
@@ -375,7 +359,7 @@ function BillCard({ bill, onDownload }) {
               {bill.lineItems.map((item, i) => (
                 <div key={i} className="bl-line-item">
                   <span>{item.description}</span>
-                  <span>₹{Number(item.amount).toFixed(2)}</span>
+                  <span>{rupees(item.amount)}</span>
                 </div>
               ))}
             </div>
@@ -416,7 +400,23 @@ function Bills() {
     ? statementEntries
     : statementEntries.filter(e => e.month === filterMonth);
 
-  const totalSpent = CHART_MONTHS.reduce((s, m) => s + m.amount, 0);
+  // Newest bill first, so the last six in calendar order
+  const months     = bills.slice(0, 6).reverse();
+  const maxAmount  = Math.max(1, ...months.map(b => Number(b.amount)));
+  const billsTotal = months.reduce((s, b) => s + Number(b.amount), 0);
+
+  // What the bills were made up of. The product name is the start of the line, GST lines are left out.
+  const mix = useMemo(() => {
+    const sums = {};
+    for (const item of bills.flatMap(b => b.lineItems ?? [])) {
+      if (/^[CSI]?GST\b/i.test(item.description ?? "")) continue;
+      const name = (item.description ?? "Other").split(" (")[0];
+      sums[name] = (sums[name] ?? 0) + Number(item.amount);
+    }
+    const total = Object.values(sums).reduce((a, b) => a + b, 0);
+    return total <= 0 ? [] : Object.entries(sums).sort((a, b) => b[1] - a[1]).slice(0, 4)
+      .map(([name, amount]) => ({ name, pct: Math.round((amount / total) * 100) }));
+  }, [bills]);
 
   const handleDownload = (bill) => generateInvoice(bill, user);
 
@@ -427,7 +427,7 @@ function Bills() {
       <div className="bl-header">
         <div>
           <h2 className="bl-title">My Bills</h2>
-          <p className="bl-subtitle">Manage your subscriptions and ritual expenditures.</p>
+          <p className="bl-subtitle">Pay your monthly bills and download receipts.</p>
         </div>
         <div className="bl-tabs">
           {[
@@ -451,50 +451,49 @@ function Bills() {
       </div>
 
       {/* ══ BENTO STATS ══ */}
-      <div className="bl-bento">
+      {bills.length > 0 && <div className="bl-bento" style={mix.length === 0 ? { gridTemplateColumns: "1fr" } : undefined}>
 
-        {/* Monthly spending bar chart */}
+        {/* Monthly bills bar chart */}
         <div className="bl-card bl-chart-card">
           <div className="bl-chart-header">
             <div>
-              <h3 className="bl-chart-title">Monthly Spending</h3>
-              <p className="bl-chart-sub">Yearly Overview {new Date().getFullYear()}</p>
+              <h3 className="bl-chart-title">Monthly Bills</h3>
+              <p className="bl-chart-sub">{months.length === 1 ? "Your latest bill" : `Your last ${months.length} bills`}</p>
             </div>
             <div className="bl-chart-total">
-              <span className="bl-chart-total-amt">₹{totalSpent.toLocaleString("en-IN")}</span>
-              <span className="material-symbols-outlined bl-chart-trend">trending_up</span>
+              <span className="bl-chart-total-amt">{rupees(billsTotal)}</span>
             </div>
           </div>
 
           <div className="bl-chart-bars">
-            {CHART_MONTHS.map(m => (
-              <div key={m.label} className="bl-bar-col">
-                <div className="bl-bar-area">
-                  <div
-                    className={`bl-bar${m.highlight ? " bl-bar-highlight" : ""}`}
-                    style={{ height: m.height }}
-                    title={`₹${m.amount.toLocaleString("en-IN")}`}
-                  >
-                    <span className={`bl-bar-tip${m.highlight ? " bl-bar-tip-on" : ""}`}>
-                      ₹{m.amount.toLocaleString("en-IN")}
-                    </span>
+            {months.map((b, i) => {
+              const latest = i === months.length - 1;
+              return (
+                <div key={b.id} className="bl-bar-col">
+                  <div className="bl-bar-area">
+                    <div
+                      className={`bl-bar${latest ? " bl-bar-highlight" : ""}`}
+                      style={{ height: Math.max(8, (Number(b.amount) / maxAmount) * 150) }}
+                    >
+                      <span className="bl-bar-tip bl-bar-tip-on">{rupees(b.amount)}</span>
+                    </div>
                   </div>
+                  <span className={`bl-bar-label${latest ? " bl-bar-label-active" : ""}`}>
+                    {b.period.replace(/^(\w{3})\w* /, "$1 ")}
+                  </span>
                 </div>
-                <span className={`bl-bar-label${m.highlight ? " bl-bar-label-active" : ""}`}>
-                  {m.label}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
         {/* Ritual Mix */}
-        <div className="bl-ritual-card">
+        {mix.length > 0 && <div className="bl-ritual-card">
           <div className="bl-ritual-glow" />
           <div className="bl-ritual-inner">
             <h3 className="bl-ritual-title">Ritual Mix</h3>
             <div className="bl-ritual-items">
-              {RITUAL_MIX.map(item => (
+              {mix.map(item => (
                 <div key={item.name} className="bl-ritual-item">
                   <div className="bl-ritual-item-row">
                     <span>{item.name}</span>
@@ -507,8 +506,8 @@ function Bills() {
               ))}
             </div>
           </div>
-        </div>
-      </div>
+        </div>}
+      </div>}
 
       {/* ══ UNPAID BILLS ══ */}
       {tab === "unpaid" && (
@@ -558,6 +557,7 @@ function Bills() {
             <div className="bl-stmt-controls">
               <select
                 className="bl-month-select"
+                aria-label="Show month"
                 value={filterMonth}
                 onChange={e => setFilterMonth(e.target.value)}
               >

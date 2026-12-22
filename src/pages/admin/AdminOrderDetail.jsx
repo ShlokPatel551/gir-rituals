@@ -1,3 +1,4 @@
+import { formatDate } from "../../lib/format";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../lib/api";
@@ -55,7 +56,7 @@ function AdminOrderDetail() {
     ["Order ID", order.id],
     ["Product", order.product_name],
     ["Quantity", order.qty],
-    ["Order date", order.start_date],
+    ["Order date", formatDate(order.start_date)],
     ["Amount", `₹${Number(order.total ?? 0).toLocaleString("en-IN")}`],
     ["Delivery address", [order.street, order.city, order.state, order.pin_code].filter(Boolean).join(", ") || "—"],
     ["Status", st.label],

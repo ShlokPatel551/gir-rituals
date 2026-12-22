@@ -707,3 +707,8 @@
   margin: 0;
   line-height: 1.5;
 }
+
+/* Let the columns shrink; wide tables scroll inside their card */
+.fin-metrics-grid > *, .fin-left-col, .fin-left-col > * { min-width: 0; }
+.fin-txn-card { overflow-x: auto; }
+@media (max-width: 480px) { .fin-metrics-grid { grid-template-columns: 1fr; } }

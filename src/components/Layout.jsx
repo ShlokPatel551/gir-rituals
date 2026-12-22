@@ -1,3 +1,4 @@
+import { rupees } from "../lib/format";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -64,7 +65,7 @@ function Layout() {
   if (isAuth || isAdmin || location.pathname === "/") {
     return <Outlet />;
   }
-  return <div className="app-shell">
+  return <div className={`app-shell${hideNav ? " app-shell-plain" : ""}`}>
       {!hideNav && <DesktopSidebar />}
       {!hideNav && <header className="app-header">
           {/* ── Mobile header row ── */}
@@ -191,6 +192,7 @@ function Layout() {
               <button
     type="button"
     className="search-close"
+    aria-label="Close search"
     onClick={() => setSearchOpen(false)}
   >
                 ✕
@@ -206,7 +208,7 @@ function Layout() {
                     <span className="search-result-img">{p.image}</span>
                     <div>
                       <strong>{p.name}</strong>
-                      <span>₹{p.price}/{p.unit}</span>
+                      <span>{rupees(p.price)}/{p.unit}</span>
                     </div>
                   </button>)}
               </div>}

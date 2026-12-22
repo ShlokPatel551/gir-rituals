@@ -206,7 +206,7 @@ function AdminAddOrder() {
               <div className="aord-field">
                 <label className="aord-label">Product</label>
                 <div className="aord-select-wrap">
-                  <select className="aord-input aord-select" value={productId} onChange={e => setProductId(e.target.value)}>
+                  <select aria-label="Product" className="aord-input aord-select" value={productId} onChange={e => setProductId(e.target.value)}>
                     {PRODUCTS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                   <span className="material-symbols-outlined aord-sel-arrow">expand_more</span>
@@ -216,7 +216,7 @@ function AdminAddOrder() {
               <div className="aord-qty-unit-grid">
                 <div className="aord-field">
                   <label className="aord-label">Quantity</label>
-                  <input
+                  <input aria-label="Quantity"
                     type="number"
                     className="aord-input"
                     value={qty}
@@ -227,7 +227,7 @@ function AdminAddOrder() {
                 <div className="aord-field">
                   <label className="aord-label">Unit</label>
                   <div className="aord-select-wrap">
-                    <select className="aord-input aord-select">
+                    <select aria-label="Unit" className="aord-input aord-select">
                       <option>{product.unit}</option>
                     </select>
                     <span className="material-symbols-outlined aord-sel-arrow">expand_more</span>
@@ -255,7 +255,7 @@ function AdminAddOrder() {
               <div className="aord-field">
                 <label className="aord-label">Delivery Date</label>
                 <div className="aord-icon-right-wrap">
-                  <input
+                  <input aria-label="Delivery Date"
                     type="text"
                     className="aord-input aord-icon-right-input"
                     value={deliveryDate}
@@ -267,7 +267,7 @@ function AdminAddOrder() {
               <div className="aord-field">
                 <label className="aord-label">Delivery Address</label>
                 <div className="aord-icon-right-wrap">
-                  <input
+                  <input aria-label="Delivery Address"
                     type="text"
                     className="aord-input aord-icon-right-input"
                     value={address}
@@ -306,7 +306,7 @@ function AdminAddOrder() {
               <div className="aord-field">
                 <label className="aord-label">Payment Method</label>
                 <div className="aord-select-wrap">
-                  <select className="aord-input aord-select" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
+                  <select aria-label="Payment Method" className="aord-input aord-select" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
                     {PAYMENT_METHODS.map(m => <option key={m}>{m}</option>)}
                   </select>
                   <span className="material-symbols-outlined aord-sel-arrow">expand_more</span>

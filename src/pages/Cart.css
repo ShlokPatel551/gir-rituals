@@ -384,7 +384,7 @@
 
 .ct-type-today {
   background: #F2E9DC;
-  color: #9A7B68;
+  color: #7d6250;
 }
 
 /* ═══════════════════════════════════════════
@@ -555,7 +555,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #9A7B68;
+  color: #7d6250;
   margin: 0 0 0.375rem;
 }
 
@@ -810,7 +810,7 @@
   gap: 1rem;
   padding: 6rem 1rem;
   text-align: center;
-  color: #9A7B68;
+  color: #7d6250;
   font-size: 1rem;
 }
 
@@ -956,7 +956,7 @@
   gap: 0.375rem;
   font-size: 0.9375rem;
   font-weight: 600;
-  color: #9A7B68;
+  color: #7d6250;
   text-decoration: none;
   transition: color 0.18s;
 }

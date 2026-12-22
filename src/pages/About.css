@@ -148,7 +148,7 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #A08060;
+  color: #7d6248;
 }
 
 /* Story image */
@@ -259,6 +259,9 @@
   right: 2rem;
   color: #fff;
 }
+
+.ab-cow-caption .ab-cow-caption-title,
+.ab-cow-caption .ab-cow-caption-desc { color: #fff; }
 
 .ab-cow-caption-title {
   font-family: var(--font-display, 'Literata', serif);
@@ -553,3 +556,14 @@
 .ab-cta-btn-outline:hover {
   background: rgba(255, 255, 255, 0.08);
 }
+
+/* Soft light behind the words so they stand out from the photo */
+.ab-hero-content::before {
+  content: "";
+  position: absolute;
+  inset: -2.5rem -1rem;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(253, 249, 245, 0.92), rgba(253, 249, 245, 0));
+}
+.ab-hero-title { color: #5C3A21; }
+.ab-hero-desc  { color: #3C2A21; font-weight: 500; }

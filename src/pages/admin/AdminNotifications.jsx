@@ -81,7 +81,7 @@ const SEED_NOTIFS = [
   },
   {
     id: "o04", category: "orders", day: "today",
-    icon: "add_circle", iconBg: "#c1ecd4", iconColor: "#012d1d",
+    icon: "add_circle", iconBg: "#c1ecd4", iconColor: "#4A2E1A",
     title: "Extra added — Priya Shah",
     desc: "1L extra cow milk added to today's delivery",
     time: "08:55 AM", read: false, dotType: "primary", accent: "primary",

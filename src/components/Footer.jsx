@@ -70,7 +70,7 @@ function Footer() {
               <li>📍 Gir Somnath, Gujarat — 362135</li>
               <li>📞 +91 98765 43210</li>
               <li>✉️ hello@girrituals.com</li>
-              <li>🕐 Mon–Sat: 6 AM – 8 PM</li>
+              <li>🕐 Mon–Sat: 6 AM – 8 PM, Sun: 7 AM – 12 PM</li>
             </ul>
           </div>
         </div>

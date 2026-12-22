@@ -774,3 +774,6 @@
   color: var(--admin-outline);
   font-weight: 600;
 }
+
+.pd-filter-bar { margin-left: 0; margin-right: 0; }
+@media (max-width: 768px) { .pd-filter-bar { flex-wrap: wrap; } }

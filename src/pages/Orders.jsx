@@ -1,3 +1,4 @@
+import { formatDate, rupees } from "../lib/format";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -100,13 +101,13 @@ function ActiveOrderCard({ order }) {
             </div>
             <h3 className="or-card-title">{order.productName}</h3>
             <p className="or-card-desc">
-              {order.description ?? `${order.qty} unit(s) • Ordered ${order.startDate}`}
+              {order.description ?? `${order.qty} unit(s) • Ordered ${formatDate(order.startDate)}`}
             </p>
           </div>
         </div>
         <div className="or-card-right">
           <p className="or-card-right-label">Total Amount</p>
-          <p className="or-card-amount">₹{Number(order.total ?? 0).toLocaleString("en-IN")}</p>
+          <p className="or-card-amount">{rupees(order.total)}</p>
         </div>
       </div>
 
@@ -238,7 +239,7 @@ function Orders() {
                             </div>
                           </td>
                           <td className="or-td or-td-muted">
-                            {order.date ?? order.startDate ?? "—"}
+                            {formatDate(order.date ?? order.startDate)}
                           </td>
                           <td className="or-td">
                             <span className={`or-history-badge ${
@@ -250,7 +251,7 @@ function Orders() {
                             </span>
                           </td>
                           <td className="or-td or-td-bold">
-                            ₹{Number(order.total ?? 0).toLocaleString("en-IN")}
+                            {rupees(order.total)}
                           </td>
                           <td className="or-td or-td-right">
                             {isCancelled ? (
@@ -340,7 +341,7 @@ function OrderDetail() {
             </div>
             <div>
               <h3 className="or-card-title">{order.productName}</h3>
-              <p className="or-card-desc">{order.qty} unit(s) • Ordered {order.startDate}</p>
+              <p className="or-card-desc">{order.qty} unit(s) • Ordered {formatDate(order.startDate)}</p>
             </div>
           </div>
         </div>
@@ -351,8 +352,8 @@ function OrderDetail() {
       <div className="or-detail-stats">
         {[
           { label: "Quantity",    value: order.qty },
-          { label: "Ordered on",  value: order.startDate },
-          { label: "Order total", value: `₹${Number(order.total ?? 0).toLocaleString("en-IN")}` },
+          { label: "Ordered on",  value: formatDate(order.startDate) },
+          { label: "Order total", value: rupees(order.total) },
         ].map(s => (
           <div key={s.label} className="or-stat-box">
             <span className="or-stat-lbl">{s.label}</span>

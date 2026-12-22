@@ -59,7 +59,6 @@ import { About } from "./pages/About";
 import { Contact } from "./pages/Contact";
 import { Notifications } from "./pages/Notifications";
 import { Favourites } from "./pages/Favourites";
-import { Flow } from "./pages/Flow";
 import { Dashboard } from "./pages/Dashboard";
 // Old addresses of screens that are now tabs or filters on another page
 function ToCustomerTab({ tab }) {
@@ -144,7 +143,7 @@ function AppRoutes() {
         <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
         <Route path="/about" element={<ProtectedRoute><About /></ProtectedRoute>} />
         <Route path="/contact" element={<ProtectedRoute><Contact /></ProtectedRoute>} />
-        <Route path="/flow" element={<ProtectedRoute><Flow /></ProtectedRoute>} />
+        <Route path="/flow" element={<Navigate to="/home" replace />} />
         <Route path="/cart" element={<ProtectedRoute><Cart /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="/profile/settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />

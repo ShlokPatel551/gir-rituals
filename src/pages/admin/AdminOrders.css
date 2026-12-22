@@ -85,7 +85,7 @@
   pointer-events: none;
 }
 
-.om-date-cal-icon { font-size: 14px !important; color: #9ca3af; }
+.om-date-cal-icon { font-size: 14px !important; color: #6b7280; }
 
 .om-title-actions {
   display: flex;
@@ -154,7 +154,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: #9ca3af;
+  color: #6b7280;
   margin: 0;
   transition: color 0.15s;
 }
@@ -267,7 +267,7 @@
   border-collapse: collapse;
   text-align: left;
   white-space: nowrap;
-  min-width: 1100px;
+  min-width: 960px;
 }
 
 .om-thead-row { background: var(--admin-primary); }
@@ -332,7 +332,7 @@
 }
 
 .om-amount      { font-weight: 700; }
-.om-amount-note { font-size: 0.5625rem; color: #9ca3af; margin-top: 1px; }
+.om-amount-note { font-size: 0.5625rem; color: #6b7280; margin-top: 1px; }
 
 /* ── Order type pills ── */
 .om-type-pill {
@@ -348,7 +348,7 @@
 }
 
 .om-pill-sub { background: #F9F3E9; color: #7B5233; border-color: #D9C5B2; }
-.om-pill-ind { background: #fffbeb; color: #d97706; border-color: #fcd34d; }
+.om-pill-ind { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
 .om-pill-ext { background: #eff6ff; color: #2563eb; border-color: #93c5fd; }
 
 /* ── Payment badges ── */
@@ -389,7 +389,7 @@
   flex-shrink: 0;
 }
 
-.om-status-pending   { background: #fff7ed;     color: #d97706; }
+.om-status-pending   { background: #fff7ed;     color: #92400e; }
 .om-status-delivery  { background: #eff6ff;     color: #2563eb; }
 .om-status-delivered { background: transparent; color: #7B5233; font-weight: 700; }
 .om-status-paused    { background: transparent; color: #6b7280; border: 1px solid #e5e7eb; }
@@ -428,7 +428,7 @@
 .om-empty {
   padding: 3rem 1rem;
   text-align: center;
-  color: #9ca3af;
+  color: #6b7280;
   font-size: 0.875rem;
   font-style: italic;
 }
@@ -521,7 +521,9 @@
 /* ── Footer count ── */
 .om-footer-count {
   font-size: 0.6875rem;
-  color: #9ca3af;
+  color: #6b7280;
   font-style: italic;
   margin: 0;
 }
+
+.om-th, .om-td { padding-left: 0.5rem; padding-right: 0.5rem; }

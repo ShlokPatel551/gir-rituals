@@ -486,3 +486,11 @@ input, select, textarea {
 /* ── Green shades for components ── */
 .green-50 { background: var(--md-primary-container); }
 .green-200 { border-color: var(--md-primary-container); }
+
+/* Read out by screen readers, not shown */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.card > h3 { margin-bottom: 0.75rem; }

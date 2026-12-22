@@ -55,7 +55,7 @@ function AdminEditOrder() {
     <div className="eo-page">
 
       {/* ── Breadcrumb ── */}
-      <nav style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.8125rem", color: "#9aa3a0", marginBottom: 4 }}>
+      <nav style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.8125rem", color: "#6b7280", marginBottom: 4 }}>
         <Link to="/admin/orders" style={{ color: "#414844", fontWeight: 600, textDecoration: "none" }}>Orders</Link>
         <span className="material-symbols-outlined" style={{ fontSize: "1rem" }}>chevron_right</span>
         <Link to={`/admin/orders/${orderId}`} style={{ color: "#414844", fontWeight: 600, textDecoration: "none" }}>#{orderId}</Link>

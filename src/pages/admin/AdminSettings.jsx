@@ -87,28 +87,28 @@ function AddMemberModal({ onClose, onAdded }) {
           <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0.75rem" }}>
             <div>
               <label style={{ fontSize:"0.8rem",fontWeight:600,color:"#374151",display:"block",marginBottom:4 }}>First Name *</label>
-              <input value={form.firstName} onChange={e=>setForm(f=>({...f,firstName:e.target.value}))} required
+              <input aria-label="First Name" value={form.firstName} onChange={e=>setForm(f=>({...f,firstName:e.target.value}))} required
                 style={{ width:"100%",padding:"0.5rem 0.75rem",borderRadius:8,border:"1px solid #d1d5db",fontSize:"0.9rem",boxSizing:"border-box" }} />
             </div>
             <div>
               <label style={{ fontSize:"0.8rem",fontWeight:600,color:"#374151",display:"block",marginBottom:4 }}>Last Name</label>
-              <input value={form.lastName} onChange={e=>setForm(f=>({...f,lastName:e.target.value}))}
+              <input aria-label="Last Name" value={form.lastName} onChange={e=>setForm(f=>({...f,lastName:e.target.value}))}
                 style={{ width:"100%",padding:"0.5rem 0.75rem",borderRadius:8,border:"1px solid #d1d5db",fontSize:"0.9rem",boxSizing:"border-box" }} />
             </div>
           </div>
           <div>
             <label style={{ fontSize:"0.8rem",fontWeight:600,color:"#374151",display:"block",marginBottom:4 }}>Email *</label>
-            <input type="email" value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))} required
+            <input aria-label="Email" type="email" value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))} required
               style={{ width:"100%",padding:"0.5rem 0.75rem",borderRadius:8,border:"1px solid #d1d5db",fontSize:"0.9rem",boxSizing:"border-box" }} />
           </div>
           <div>
             <label style={{ fontSize:"0.8rem",fontWeight:600,color:"#374151",display:"block",marginBottom:4 }}>Password * (min 8 chars)</label>
-            <input type="password" value={form.password} onChange={e=>setForm(f=>({...f,password:e.target.value}))} required minLength={8}
+            <input aria-label="Password" type="password" value={form.password} onChange={e=>setForm(f=>({...f,password:e.target.value}))} required minLength={8}
               style={{ width:"100%",padding:"0.5rem 0.75rem",borderRadius:8,border:"1px solid #d1d5db",fontSize:"0.9rem",boxSizing:"border-box" }} />
           </div>
           <div>
             <label style={{ fontSize:"0.8rem",fontWeight:600,color:"#374151",display:"block",marginBottom:4 }}>Role *</label>
-            <select value={form.adminRole} onChange={e=>setForm(f=>({...f,adminRole:e.target.value}))}
+            <select aria-label="Role" value={form.adminRole} onChange={e=>setForm(f=>({...f,adminRole:e.target.value}))}
               style={{ width:"100%",padding:"0.5rem 0.75rem",borderRadius:8,border:"1px solid #d1d5db",fontSize:"0.9rem",boxSizing:"border-box",background:"#fff" }}>
               <option value="manager">Manager — Operations</option>
               <option value="accountant">Accountant — Finance</option>
@@ -342,7 +342,7 @@ function AdminSettings() {
                             </div>
                           </td>
                           <td style={{ textAlign:"center" }}>
-                            <select
+                            <select aria-label={`Role of ${m.firstName}`}
                               value={m.adminRole}
                               disabled={changingRole === m.id}
                               onChange={e => handleRoleChange(m, e.target.value)}
@@ -365,7 +365,7 @@ function AdminSettings() {
                         </tr>
                       ))}
                       {members.length === 0 && (
-                        <tr><td colSpan={4} style={{ padding:"2rem",textAlign:"center",color:"#9ca3af" }}>No admin accounts found.</td></tr>
+                        <tr><td colSpan={4} style={{ padding:"2rem",textAlign:"center",color:"#6b7280" }}>No admin accounts found.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -391,14 +391,6 @@ function AdminSettings() {
                     <h4 className="as-info-title">Security Enforcement</h4>
                     <p className="as-info-body">All admin accounts can enable TOTP 2FA for their session via the 2FA Security tab.</p>
                     <button type="button" className="as-info-link as-link-primary" onClick={() => setActiveTab("twofa")}>Configure 2FA Settings →</button>
-                  </div>
-                </div>
-                <div className="as-info-card">
-                  <span className="material-symbols-outlined as-info-icon as-icon-secondary">history</span>
-                  <div>
-                    <h4 className="as-info-title">Audit Logs</h4>
-                    <p className="as-info-body">Track every action taken by administrators including data exports and configuration changes.</p>
-                    <button type="button" className="as-info-link as-link-secondary" onClick={() => navigate("/admin")}>View Dashboard →</button>
                   </div>
                 </div>
               </div>
@@ -544,14 +536,14 @@ function AdminSettings() {
                     <input style={fieldStyle} type="password" value={msg91Form.msg91_auth_key}
                       placeholder={msg91Form.msg91_auth_key ? "Key saved (hidden)" : "your-msg91-auth-key"}
                       onChange={e => setMsg91Form(f=>({...f,msg91_auth_key:e.target.value}))} />
-                    <p style={{ fontSize:"0.75rem",color:"#9ca3af",marginTop:4 }}>msg91.com → API → Auth Key</p>
+                    <p style={{ fontSize:"0.75rem",color:"#6b7280",marginTop:4 }}>msg91.com → API → Auth Key</p>
                   </div>
                   <div>
                     <label style={labelStyle}>WhatsApp Number</label>
                     <input style={fieldStyle} value={msg91Form.msg91_whatsapp_number}
                       placeholder="+91XXXXXXXXXX"
                       onChange={e => setMsg91Form(f=>({...f,msg91_whatsapp_number:e.target.value}))} />
-                    <p style={{ fontSize:"0.75rem",color:"#9ca3af",marginTop:4 }}>Your approved WhatsApp Business number (E.164)</p>
+                    <p style={{ fontSize:"0.75rem",color:"#6b7280",marginTop:4 }}>Your approved WhatsApp Business number (E.164)</p>
                   </div>
                 </div>
                 <div style={{ display:"flex",justifyContent:"flex-end",marginTop:"0.875rem" }}>
@@ -574,13 +566,13 @@ function AdminSettings() {
                         <code style={{ flex:1,fontSize:"0.78rem",color:"#374151",wordBreak:"break-all" }}>{url}</code>
                         <button type="button"
                           onClick={() => navigator.clipboard?.writeText(url)}
-                          style={{ border:"none",background:"none",cursor:"pointer",padding:"2px 6px",color:"#9ca3af",flexShrink:0 }}>
+                          style={{ border:"none",background:"none",cursor:"pointer",padding:"2px 6px",color:"#6b7280",flexShrink:0 }}>
                           <span className="material-symbols-outlined" style={{ fontSize:16 }}>content_copy</span>
                         </button>
                       </div>
                     ))}
                   </div>
-                ) : <p style={{ color:"#9ca3af",fontSize:"0.85rem" }}>Loading…</p>}
+                ) : <p style={{ color:"#6b7280",fontSize:"0.85rem" }}>Loading…</p>}
               </div>
 
               {/* Email IMAP status */}
@@ -639,21 +631,21 @@ function AdminSettings() {
                         <input style={fieldStyle} value={waForm.twilio_account_sid}
                           placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                           onChange={e => setWaForm(f=>({...f,twilio_account_sid:e.target.value}))} />
-                        <p style={{ fontSize:"0.75rem",color:"#9ca3af",marginTop:4 }}>Found in Twilio Console → Account Info</p>
+                        <p style={{ fontSize:"0.75rem",color:"#6b7280",marginTop:4 }}>Found in Twilio Console → Account Info</p>
                       </div>
                       <div>
                         <label style={labelStyle}>Auth Token</label>
                         <input style={fieldStyle} type="password" value={waForm.twilio_auth_token}
                           placeholder={waForm.twilio_auth_token === "••••••••" ? "Token saved (hidden)" : "Enter Auth Token"}
                           onChange={e => setWaForm(f=>({...f,twilio_auth_token:e.target.value}))} />
-                        <p style={{ fontSize:"0.75rem",color:"#9ca3af",marginTop:4 }}>Stored securely. Leave blank to keep existing value.</p>
+                        <p style={{ fontSize:"0.75rem",color:"#6b7280",marginTop:4 }}>Stored securely. Leave blank to keep existing value.</p>
                       </div>
                       <div>
                         <label style={labelStyle}>WhatsApp From Number</label>
                         <input style={fieldStyle} value={waForm.twilio_whatsapp_from}
                           placeholder="+14155238886"
                           onChange={e => setWaForm(f=>({...f,twilio_whatsapp_from:e.target.value}))} />
-                        <p style={{ fontSize:"0.75rem",color:"#9ca3af",marginTop:4 }}>Twilio sandbox: +14155238886. Production: your approved WhatsApp number.</p>
+                        <p style={{ fontSize:"0.75rem",color:"#6b7280",marginTop:4 }}>Twilio sandbox: +14155238886. Production: your approved WhatsApp number.</p>
                       </div>
                     </div>
                   </div>
@@ -720,7 +712,7 @@ function AdminSettings() {
                       <input style={{ ...fieldStyle, maxWidth:320 }} value={smsForm.twilio_sms_from}
                         placeholder="+919876543210"
                         onChange={e => setSmsForm(f=>({...f,twilio_sms_from:e.target.value}))} />
-                      <p style={{ fontSize:"0.75rem",color:"#9ca3af",marginTop:4 }}>Your Twilio phone number with SMS capability (E.164 format).</p>
+                      <p style={{ fontSize:"0.75rem",color:"#6b7280",marginTop:4 }}>Your Twilio phone number with SMS capability (E.164 format).</p>
                     </div>
                   </div>
 
@@ -748,28 +740,28 @@ function AdminSettings() {
                       <div>
                         <label style={labelStyle}>CGST % (Central)</label>
                         <div style={{ position:"relative" }}>
-                          <input style={{ ...fieldStyle,paddingRight:"2.5rem" }} type="number" min="0" max="50" step="0.5"
+                          <input aria-label="CGST %" style={{ ...fieldStyle,paddingRight:"2.5rem" }} type="number" min="0" max="50" step="0.5"
                             value={gstForm.gst_cgst}
                             onChange={e => setGstForm(f=>({...f,gst_cgst:e.target.value}))} />
-                          <span style={{ position:"absolute",right:"0.75rem",top:"50%",transform:"translateY(-50%)",color:"#9ca3af",fontWeight:600 }}>%</span>
+                          <span style={{ position:"absolute",right:"0.75rem",top:"50%",transform:"translateY(-50%)",color:"#6b7280",fontWeight:600 }}>%</span>
                         </div>
                       </div>
                       <div>
                         <label style={labelStyle}>SGST % (State)</label>
                         <div style={{ position:"relative" }}>
-                          <input style={{ ...fieldStyle,paddingRight:"2.5rem" }} type="number" min="0" max="50" step="0.5"
+                          <input aria-label="SGST %" style={{ ...fieldStyle,paddingRight:"2.5rem" }} type="number" min="0" max="50" step="0.5"
                             value={gstForm.gst_sgst}
                             onChange={e => setGstForm(f=>({...f,gst_sgst:e.target.value}))} />
-                          <span style={{ position:"absolute",right:"0.75rem",top:"50%",transform:"translateY(-50%)",color:"#9ca3af",fontWeight:600 }}>%</span>
+                          <span style={{ position:"absolute",right:"0.75rem",top:"50%",transform:"translateY(-50%)",color:"#6b7280",fontWeight:600 }}>%</span>
                         </div>
                       </div>
                       <div>
                         <label style={labelStyle}>IGST % (Interstate)</label>
                         <div style={{ position:"relative" }}>
-                          <input style={{ ...fieldStyle,paddingRight:"2.5rem" }} type="number" min="0" max="50" step="0.5"
+                          <input aria-label="IGST %" style={{ ...fieldStyle,paddingRight:"2.5rem" }} type="number" min="0" max="50" step="0.5"
                             value={gstForm.gst_igst}
                             onChange={e => setGstForm(f=>({...f,gst_igst:e.target.value}))} />
-                          <span style={{ position:"absolute",right:"0.75rem",top:"50%",transform:"translateY(-50%)",color:"#9ca3af",fontWeight:600 }}>%</span>
+                          <span style={{ position:"absolute",right:"0.75rem",top:"50%",transform:"translateY(-50%)",color:"#6b7280",fontWeight:600 }}>%</span>
                         </div>
                       </div>
                     </div>
@@ -798,7 +790,7 @@ function AdminSettings() {
                       onClick={() => saveTab("gst", gstForm)} />
                   </div>
 
-                  <p style={{ fontSize:"0.78rem",color:"#9ca3af",marginTop:"1rem" }}>
+                  <p style={{ fontSize:"0.78rem",color:"#6b7280",marginTop:"1rem" }}>
                     Note: Milk and most fresh dairy products are exempt from GST under Schedule I. These rates apply to processed/packaged products as per CBIC notifications.
                   </p>
                 </>
@@ -829,7 +821,7 @@ function AdminSettings() {
                       <div style={{ display:"flex",gap:"0.75rem",flexWrap:"wrap",alignItems:"flex-end" }}>
                         <div>
                           <label style={labelStyle}>Date *</label>
-                          <input type="date" style={{ ...fieldStyle,width:160 }} value={newHoliday.date}
+                          <input aria-label="Date" type="date" style={{ ...fieldStyle,width:160 }} value={newHoliday.date}
                             onChange={e => setNewHoliday(h=>({...h,date:e.target.value}))} />
                         </div>
                         <div style={{ flex:1,minWidth:180 }}>
@@ -851,7 +843,7 @@ function AdminSettings() {
                   )}
 
                   {holidays.length === 0 ? (
-                    <div style={{ textAlign:"center",padding:"3rem 1rem",color:"#9ca3af",background:"#f9fafb",borderRadius:12,border:"1px dashed #e5e7eb" }}>
+                    <div style={{ textAlign:"center",padding:"3rem 1rem",color:"#6b7280",background:"#f9fafb",borderRadius:12,border:"1px dashed #e5e7eb" }}>
                       <span className="material-symbols-outlined" style={{ fontSize:40,marginBottom:"0.75rem",display:"block" }}>event_busy</span>
                       <p style={{ margin:0,fontWeight:500 }}>No holidays configured</p>
                       <p style={{ margin:"0.25rem 0 0",fontSize:"0.85rem" }}>Add holidays to pause deliveries on those days.</p>
@@ -878,7 +870,7 @@ function AdminSettings() {
                                   <div style={{ display:"flex",alignItems:"center",gap:"0.5rem" }}>
                                     <span className="material-symbols-outlined" style={{ fontSize:16,color:"#f59e0b" }}>event</span>
                                     {h.name}
-                                    {isPast && <span style={{ fontSize:"0.7rem",color:"#9ca3af",fontWeight:600,padding:"1px 6px",borderRadius:10,background:"#f3f4f6" }}>Past</span>}
+                                    {isPast && <span style={{ fontSize:"0.7rem",color:"#6b7280",fontWeight:600,padding:"1px 6px",borderRadius:10,background:"#f3f4f6" }}>Past</span>}
                                   </div>
                                 </td>
                                 <td style={{ padding:"0.85rem 1.25rem",color:"#6b7280",fontSize:"0.875rem" }}>
@@ -905,30 +897,6 @@ function AdminSettings() {
       </div>
 
       {/* Bottom grid */}
-      <div className="as-bottom-grid">
-        <div className="as-health-card">
-          <div className="as-health-header">
-            <h4 className="as-health-title">System Health</h4>
-            <span className="as-health-badge"><span className="as-pulse-dot" />All systems operational</span>
-          </div>
-          <div className="as-health-metrics">
-            <div><p className="as-health-label">API Latency</p><p className="as-health-value">~120 ms</p></div>
-            <div><p className="as-health-label">Uptime</p><p className="as-health-value">99.9%</p></div>
-            <div><p className="as-health-label">Sync</p><p className="as-health-value">Real-time</p></div>
-          </div>
-        </div>
-        <div className="as-plan-card">
-          <div className="as-plan-dots" />
-          <div style={{ position:"relative" }}>
-            <p className="as-plan-label">Subscription</p>
-            <p className="as-plan-name">Enterprise Plan</p>
-          </div>
-          <div style={{ position:"relative" }}>
-            <p className="as-plan-billing">Settings v2 — fully wired</p>
-            <button type="button" className="as-plan-btn" onClick={() => setActiveTab("accounts")}>Manage Team</button>
-          </div>
-        </div>
-      </div>
 
       {showAddMember && (
         <AddMemberModal
