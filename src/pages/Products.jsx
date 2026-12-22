@@ -141,7 +141,7 @@ function Products() {
   const closePlans = useCallback(() => setSubscribing(null), []);
 
   const handleAddToCart = (id, name, qty) => {
-    for (let i = 0; i < qty; i++) addToCart(id);
+    addToCart(id, qty);
     showToast(`${name} added to cart!`);
   };
 

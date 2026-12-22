@@ -80,7 +80,8 @@ function Payment() {
     setProcessing(true);
     let paymentId = null;
     try {
-      const items = cartSummary.items.map(({ productId, quantity, deliveryType }) => ({ productId, quantity, deliveryType }));
+      const items = cartSummary.items.map(({ productId, quantity, deliveryType, frequency, startDate, deliveryTime }) =>
+        ({ productId, quantity, deliveryType, frequency, startDate, deliveryTime }));
       const started = isCheckout
         ? await api.startCheckout({ items, useWallet })
         : await api.startBillPayment({ billId, useWallet });
@@ -191,7 +192,7 @@ function PaymentSuccess() {
   return (
     <div className="payment-success">
       <div className="check">✓</div>
-      <h1>Payment Successful</h1>
+      <h1>{Number(amount) > 0 ? "Payment Successful" : "Order Confirmed"}</h1>
       <p style={{ margin: "1rem 0", color: "var(--text-muted)" }}>
         {Number(amount) > 0 ? `${rupees(amount)} paid` : "Paid from your wallet or billed monthly"}<br />Reference: {orderId}
       </p>

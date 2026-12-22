@@ -2,6 +2,7 @@ import { randomBytes } from 'crypto';
 import db from '../db.js';
 import { notify } from './notify.js';
 import { indiaDate } from './dates.js';
+import { readPlan, startMessage } from './subscriptions.js';
 
 const GST_RATE = 0.05; // keep in sync with src/lib/cartTotals.js
 const MAX_QTY  = 100;
@@ -11,6 +12,12 @@ function fail(status, message) {
 }
 
 const newId = (prefix) => `${prefix}-${Date.now()}-${randomBytes(3).toString('hex')}`;
+
+// A cart can wait for days, so a start day that has gone by becomes tomorrow
+function notInThePast(plan) {
+  const tomorrow = indiaDate(1);
+  return typeof plan.startDate === 'string' && plan.startDate < tomorrow ? { ...plan, startDate: tomorrow } : plan;
+}
 
 function activeSubscription(userId, productId) {
   return db.prepare(
@@ -31,8 +38,10 @@ export function priceCart(userId, rawItems) {
   const seen  = new Set();
   const items = rawItems.map((raw) => {
     const { productId, quantity, deliveryType = 'today' } = raw ?? {};
-    if (typeof productId !== 'string' || seen.has(productId)) throw fail(400, 'Invalid cart item');
-    seen.add(productId);
+    // A product can be in the cart twice: once as a one-time item and once as a subscription
+    const line = `${productId}:${deliveryType}`;
+    if (typeof productId !== 'string' || seen.has(line)) throw fail(400, 'Invalid cart item');
+    seen.add(line);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QTY)
       throw fail(400, `Quantity must be between 1 and ${MAX_QTY}`);
     if (!['today', 'ritual'].includes(deliveryType)) throw fail(400, 'Invalid delivery type');
@@ -40,9 +49,10 @@ export function priceCart(userId, rawItems) {
     const p = db.prepare('SELECT * FROM products WHERE id=?').get(productId);
     if (!p || !p.in_stock) throw fail(409, `${p?.name ?? 'An item in your cart'} is no longer available`);
     if (deliveryType === 'ritual' && activeSubscription(userId, productId))
-      throw fail(409, `You already have a daily ritual for ${p.name}. Choose "Just for Today" or remove it from your cart.`);
+      throw fail(409, `You already have a subscription for ${p.name}. Choose "Just for Today" or remove it from your cart.`);
 
-    return { productId, name: p.name, quantity, deliveryType, lineTotal: p.price * quantity };
+    const item = { productId, name: p.name, quantity, deliveryType, lineTotal: p.price * quantity };
+    return deliveryType === 'ritual' ? { ...item, ...readPlan(notInThePast(raw)) } : item;
   });
 
   // GST is rounded once on the whole order; the last line absorbs the rounding difference.
@@ -92,16 +102,17 @@ export function completeCheckout(checkoutId, paymentId = null) {
 
   const items = JSON.parse(co.items);
   const today = indiaDate();
-  const start = indiaDate(1);
+  const planFor = ({ frequency, startDate, deliveryTime }) => readPlan(notInThePast({ frequency, startDate, deliveryTime }));
 
   db.transaction(() => {
     for (const item of items) {
       if (item.deliveryType === 'ritual') {
         // May have been created in another tab while this payment was in progress
         if (activeSubscription(co.user_id, item.productId)) continue;
+        const plan = planFor(item);
         db.prepare(
-          'INSERT INTO subscriptions (id,user_id,product_id,quantity,frequency,status,start_date) VALUES (?,?,?,?,?,?,?)'
-        ).run(newId('SUB'), co.user_id, item.productId, item.quantity, 'daily', 'active', start);
+          'INSERT INTO subscriptions (id,user_id,product_id,quantity,frequency,status,start_date,delivery_time) VALUES (?,?,?,?,?,?,?,?)'
+        ).run(newId('SUB'), co.user_id, item.productId, item.quantity, plan.frequency, 'active', plan.startDate, plan.deliveryTime);
       } else {
         db.prepare(
           'INSERT INTO orders (id,user_id,product_name,qty,start_date,status,total) VALUES (?,?,?,?,?,?,?)'
@@ -118,6 +129,6 @@ export function completeCheckout(checkoutId, paymentId = null) {
   if (items.some(i => i.deliveryType === 'today'))
     notify(co.user_id, 'Order Placed', 'Your order has been placed successfully!', '/orders');
   for (const i of items.filter(x => x.deliveryType === 'ritual'))
-    notify(co.user_id, 'Subscription Confirmed', `Your daily ${i.name} delivery starts tomorrow!`, '/schedule');
+    notify(co.user_id, 'Subscription Confirmed', startMessage(i.name, planFor(i)), '/schedule');
   return 'completed';
 }

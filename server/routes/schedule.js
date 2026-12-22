@@ -27,6 +27,7 @@ router.get('/', requireAuth, (req, res) => {
       entries.push({
         date: day.date, subscriptionId: s.id, productId: s.product_id, productName: s.name,
         unit: s.unit, qty: s.quantity, rate: s.price, status, billable: day.billable,
+        frequency: s.frequency, deliveryTime: s.delivery_time,
       });
     }
   }
@@ -35,7 +36,7 @@ router.get('/', requireAuth, (req, res) => {
     month, today, entries,
     subscriptions: subs.filter(s => s.status !== 'cancelled').map(s => ({
       id: s.id, productId: s.product_id, productName: s.name, unit: s.unit, quantity: s.quantity, status: s.status,
-      frequency: s.frequency,
+      frequency: s.frequency, deliveryTime: s.delivery_time,
     })),
   });
 });

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import { indiaDate } from "../../lib/format";
+import { planOf, timeOf } from "../../lib/plans";
 import "./AdminDeliveries.css";
 
 // Deliveries run on India dates, whatever timezone the device is in
@@ -142,9 +143,9 @@ function AdminDeliveries() {
   }
 
   function exportCSV() {
-    const header = ["Client ID","Order ID","Customer","Phone","Address","Delivery Date","Product","Qty","Type","Amount","Amount Status","Payment Method","Status"];
+    const header = ["Client ID","Order ID","Customer","Phone","Address","Delivery Date","Product","Qty","Delivery Time","Type","Amount","Amount Status","Payment Method","Status"];
     const rows = groups.flatMap(g =>
-      g.items.map(i => [g.clientId, i.orderId, g.displayName, g.phone, g.address, dateTable, i.product, i.qty, i.type, i.amount, i.amountStatus, i.paymentMethod, i.status])
+      g.items.map(i => [g.clientId, i.orderId, g.displayName, g.phone, g.address, dateTable, i.product, i.qty, timeOf(i.deliveryTime).label, i.type, i.amount, i.amountStatus, i.paymentMethod, i.status])
     );
     const csv = [header, ...rows].map(r => r.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -373,7 +374,7 @@ function GroupRows({ group, groupChecked, selectedRows, dateTable, onToggleGroup
             <td className="del-cell-muted">{group.phone}</td>
             <td className="del-cell-addr">{group.address || "—"}</td>
             <td>{dateTable}</td>
-            <td className="del-cell-product">{item.product}</td>
+            <td className="del-cell-product">{item.product}<br /><small className="del-cell-muted">{timeOf(item.deliveryTime).label}</small></td>
             <td>{item.qty}</td>
             <td><span className={`del-badge ${typeCfg.cls}`}>{typeCfg.label}</span></td>
             <td className="del-cell-right del-cell-amount">₹{item.amount}</td>
@@ -489,7 +490,7 @@ function DeliveryCard({ group, item, dateTable, onCycleStatus, onNavigate }) {
           <div className="dc-detail-content">
             <p className="dc-detail-key">Delivery Date</p>
             <p className="dc-detail-val">{dateTable}</p>
-            <p className="dc-detail-sub">Daily subscription — every morning</p>
+            <p className="dc-detail-sub">{planOf(item.frequency).name} · {timeOf(item.deliveryTime).label}</p>
           </div>
         </div>
 

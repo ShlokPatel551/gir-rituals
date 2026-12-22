@@ -2,32 +2,26 @@ import { Router } from 'express';
 import db from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { notify } from '../lib/notify.js';
-import { indiaDate } from '../lib/dates.js';
-import { PLANS, setSubscriptionStatus } from '../lib/subscriptions.js';
+import { readPlan, setSubscriptionStatus, startMessage } from '../lib/subscriptions.js';
 
 const router = Router();
-const MAX_DAYS_AHEAD = 60; // keep in sync with src/lib/plans.js
 
 router.get('/', requireAuth, (req, res) => {
   const rows = db.prepare(
-    'SELECT s.*,p.name,p.image FROM subscriptions s JOIN products p ON s.product_id=p.id WHERE s.user_id=?'
+    'SELECT s.*,p.name,p.image FROM subscriptions s JOIN products p ON s.product_id=p.id WHERE s.user_id=? AND s.status != \'cancelled\''
   ).all(req.user.id);
   res.json(rows.map(s => ({
     id: s.id, productId: s.product_id, productName: s.name, image: s.image,
     quantity: s.quantity, status: s.status === 'paused' ? 'Paused' : 'Pending',
-    frequency: s.frequency, startDate: s.start_date,
+    frequency: s.frequency, startDate: s.start_date, deliveryTime: s.delivery_time,
   })));
 });
 
 router.post('/', requireAuth, (req, res) => {
-  const tomorrow = indiaDate(1);
-  const { productId, quantity = 1, frequency = 'daily', startDate = tomorrow } = req.body;
+  const { productId, quantity = 1 } = req.body;
   if (typeof productId !== 'string' || !productId) return res.status(400).json({ error: 'productId is required' });
-  if (typeof frequency !== 'string' || !Object.hasOwn(PLANS, frequency))
-    return res.status(400).json({ error: 'Choose a daily, alternate-day or weekend plan' });
-  if (typeof startDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || isNaN(new Date(startDate))
-      || startDate < tomorrow || startDate > indiaDate(MAX_DAYS_AHEAD))
-    return res.status(400).json({ error: `Choose a start day from tomorrow up to ${MAX_DAYS_AHEAD} days ahead` });
+  let plan;
+  try { plan = readPlan(req.body); } catch (err) { return res.status(400).json({ error: err.message }); }
 
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100)
     return res.status(400).json({ error: 'Quantity must be between 1 and 100' });
@@ -46,10 +40,10 @@ router.post('/', requireAuth, (req, res) => {
   const id = `SUB-${Date.now()}-${req.user.id}`;
 
   db.prepare(
-    'INSERT INTO subscriptions (id, user_id, product_id, quantity, frequency, status, start_date) VALUES (?,?,?,?,?,?,?)'
-  ).run(id, req.user.id, productId, quantity, frequency, 'active', startDate);
+    'INSERT INTO subscriptions (id, user_id, product_id, quantity, frequency, status, start_date, delivery_time) VALUES (?,?,?,?,?,?,?,?)'
+  ).run(id, req.user.id, productId, quantity, plan.frequency, 'active', plan.startDate, plan.deliveryTime);
 
-  notify(req.user.id, 'Subscription Confirmed', `Your ${PLANS[frequency]} ${product.name} delivery starts ${startDate === tomorrow ? 'tomorrow' : `on ${startDate.split('-').reverse().join('/')}`}!`, '/schedule');
+  notify(req.user.id, 'Subscription Confirmed', startMessage(product.name, plan), '/schedule');
 
   const sub = db.prepare(
     'SELECT s.*,p.name,p.image FROM subscriptions s JOIN products p ON s.product_id=p.id WHERE s.id=?'
@@ -58,7 +52,7 @@ router.post('/', requireAuth, (req, res) => {
   res.status(201).json({
     id: sub.id, productId: sub.product_id, productName: sub.name, image: sub.image,
     quantity: sub.quantity, status: 'Pending',
-    frequency: sub.frequency, startDate: sub.start_date,
+    frequency: sub.frequency, startDate: sub.start_date, deliveryTime: sub.delivery_time,
   });
 });
 

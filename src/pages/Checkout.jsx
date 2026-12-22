@@ -1,8 +1,9 @@
-import { rupees } from "../lib/format";
+import { formatDate, rupees } from "../lib/format";
 import { Fragment, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { cartTotals } from "../lib/cartTotals";
+import { nextDelivery, planOf, timeOf } from "../lib/plans";
 import "./Checkout.css";
 
 const PRODUCT_IMGS = {
@@ -11,6 +12,10 @@ const PRODUCT_IMGS = {
   paneer: "https://lh3.googleusercontent.com/aida-public/AB6AXuAatjBp5DXyWvUZZ4BB_9zx4pERQNU1w3VjAvJuJDoLOdyY9IGaAGC921C5xATSHLlQyf7HnkQNWZVsBIiA2Sf-7HGvB8LEn0ohhFobBJ863tviw017miklgYNuulbmq4QpWg0XtFZiY8DzykMODS2yN56yIJDalRLaXk2qAQSuEK1d-zlangC9RaFhYpYwtaPr0Aw5jUw6RAc3w7OTanhzGTsGV5cCivK1sRS0Zhzu79GRYxzC1CMjlnUAJSyTxdE4ZMQQuiGH2Lk7",
   honey:  "https://lh3.googleusercontent.com/aida-public/AB6AXuBCNOyK7_HTwbAMW4DZ59PdwTo0dg8yTMKRp6go0eBbyTxKZI1VzMpAlAwAb754GeYn7jILXdnHAeNNBG9EJVhRHqQwNI9_tR8LnJ6_nxXjYLzsTyenjB0QUJIk9kyLZgB2sBFmTFCm6H3oxk3frSTOegnTlNJnM0NT6D6gCnqqQpR8u1vDkcuVRZSm-wINzvOmmxsGDRpflXVP68KqVKJJwicJJ36raXQKC3DbVtyr15CsuT59qHpmYvASsXhpiUFRla0_BZ0Qb5MS",
 };
+
+// "Alternate Days from 23 Dec 2026, 6:00 – 7:00 AM"
+const planText = (i) =>
+  `${planOf(i.frequency).name} from ${formatDate(nextDelivery(i.frequency, i.startDate))}, ${timeOf(i.deliveryTime).label}`;
 
 const STEPS = ["Order Review", "Delivery", "Payment", "Confirm"];
 
@@ -88,7 +93,7 @@ function Checkout() {
                 ) : (
                   <div className="chk-items">
                     {items.map(item => (
-                      <div key={item.productId} className="chk-item">
+                      <div key={item.key} className="chk-item">
                         <div className="chk-item-img">
                           {PRODUCT_IMGS[imgKey(item.productId)]
                             ? <img src={PRODUCT_IMGS[imgKey(item.productId)]} alt={item.name} onError={e => { e.target.style.display = "none"; }} />
@@ -97,9 +102,9 @@ function Checkout() {
                         </div>
                         <div className="chk-item-info">
                           <p className="chk-item-name">{item.name}</p>
-                          <p className="chk-item-sub">{item.quantity} × {item.unit}{item.deliveryType === "ritual" && " · Daily, billed monthly"}</p>
+                          <p className="chk-item-sub">{item.quantity} × {item.unit}{item.deliveryType === "ritual" && ` · ${planText(item)}`}</p>
                         </div>
-                        <span className="chk-item-price">{rupees(item.price * item.quantity)}{item.deliveryType === "ritual" && "/day"}</span>
+                        <span className="chk-item-price">{rupees(item.price * item.quantity)}{item.deliveryType === "ritual" && " per delivery"}</span>
                       </div>
                     ))}
                   </div>
@@ -111,7 +116,7 @@ function Checkout() {
                   <div className="chk-total-row"><span>Delivery</span><span style={{ color: "#2e7d32", fontWeight: 700 }}>FREE</span></div>
                   <div className="chk-total-row chk-total-grand"><span>Total</span><span>{rupees(netPayable)}</span></div>
                 </div>
-                {hasRitual && <p className="chk-item-sub">Daily items are added to your monthly bill, not charged now.</p>}
+                {hasRitual && <p className="chk-item-sub">Subscriptions are added to your monthly bill, not charged now.</p>}
                 <Link to="/cart" className="chk-edit-link">
                   <span className="material-symbols-outlined" style={{ fontSize: 15 }}>edit</span>
                   Edit cart
@@ -150,7 +155,12 @@ function Checkout() {
 
               <div className="chk-info-note">
                 <span className="material-symbols-outlined">schedule</span>
-                <span>Expected delivery: <strong>tomorrow morning</strong>.</span>
+                <span>
+                  {items.some(i => i.deliveryType === "today") && <>Expected delivery: <strong>tomorrow morning</strong>.<br /></>}
+                  {items.filter(i => i.deliveryType === "ritual").map(i => (
+                    <Fragment key={i.key}>{i.name}: <strong>{planText(i)}</strong>.<br /></Fragment>
+                  ))}
+                </span>
               </div>
             </div>
           </div>
@@ -230,7 +240,7 @@ function Checkout() {
           ) : (
             <button type="button" className="chk-btn-primary" onClick={handleConfirm}>
               <span className="material-symbols-outlined">lock</span>
-              Confirm &amp; Pay {rupees(netPayable)}
+              {netPayable > 0 ? <>Confirm &amp; Pay {rupees(netPayable)}</> : "Confirm Subscription"}
             </button>
           )}
 
